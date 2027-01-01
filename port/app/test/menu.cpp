@@ -91,6 +91,29 @@ void menus()
     menuOpen(false), menuPicture(W, H, about, fresh), CHECK(press(&MenuInput::back) == MenuWish::CLOSED), CHECK(!menuIsOpen());
 }
 
+// The pages of the running game: what is changed there is for the program to do
+std::vector<MenuPage> character()
+{
+    std::vector<MenuPage> p = {{"Character", {{"Level", "3", "How far"}, {"Gold", "500", ""}}}, {"Skills", {}}, {"Equipment", {{"Weapon", "A very long name of an axe of fire and ice", "Damage 12 to 18, fire damage 24-36."}}}};
+    for (int k = 0; k < 17; k++)
+        p[1].rows.push_back({"Skill number " + std::to_string(k), std::to_string(k), "What it does, in some more words. The game asks for level 20."});
+    return p;
+}
+void changes()
+{
+    W = 1920, H = 1080, about = {"some.iso", "Ready", true, "None yet", "None"}, about.more = character();
+    menuOpen(true), menuPicture(W, H, about, fresh), press(&MenuInput::down), press(&MenuInput::down), press(&MenuInput::choose), CHECK(!find("Skills")), press(&MenuInput::back);      // before the game there is nobody
+    menuOpen(false), menuPicture(W, H, about, fresh), click("Character"), CHECK(chosen("Level"));
+    CHECK(press(&MenuInput::right) == MenuWish::CHANGE && menuChange().page == 0 && menuChange().row == 0 && menuChange().by == 1);
+    press(&MenuInput::down), CHECK(press(&MenuInput::left) == MenuWish::CHANGE && menuChange().row == 1 && menuChange().by == -1);
+    press(&MenuInput::next), press(&MenuInput::next), CHECK(chosen("Weapon")), CHECK(press(&MenuInput::choose) == MenuWish::CHANGE && menuChange().page == 2 && menuChange().by == 0);
+    CHECK(click("\u203A") == MenuWish::CHANGE && menuChange().by == 1), CHECK(!find("Everything as on the PS2"));
+    about.more[2].rows[0].value = "Another", menuPicture(W, H, about, fresh), CHECK(fresh && find("Another"));
+    about.more.clear(), menuPicture(W, H, about, fresh), CHECK(chosen("Back to the game"));       // he died meanwhile
+    const int screen = chosenSettings.screen;
+    press(&MenuInput::right), press(&MenuInput::left), CHECK(chosenSettings.screen == screen), CHECK(click("Back to the game") == MenuWish::CLOSED);
+}
+
 // No text leaves the picture or lies over another
 void layout(const char *what)
 {
@@ -124,14 +147,14 @@ void sizes()
             for (int k = 0; k < 5; k++)
                 layout("first page"), press(&MenuInput::down);
         }
-        about = bad;
+        about = bad, about.more = character();
         for (const bool before : {false, true}) {
             before ? menuOpen(true, 2) : menuOpen(false);
             menuPicture(W, H, about, fresh);
             if (before)
                 press(&MenuInput::choose);
-            for (int p = 0; p < 3; p++, press(&MenuInput::next))
-                for (int k = 0; k < 9; k++)
+            for (int p = 0; p < (before ? 3 : 6); p++, press(&MenuInput::next))
+                for (int k = 0; k < (p == 4 ? 18 : 9); k++)
                     layout(before ? "settings" : "settings over the game"), press(&MenuInput::down);
         }
     }
@@ -250,7 +273,7 @@ void letters()
 
 int main()
 {
-    letters(), menus(), sizes(), time();
+    letters(), menus(), changes(), sizes(), time();
     remove("build/port/test_settings.txt");
     printf(wrong ? "%d WRONG\n" : "all right\n", wrong);
     return wrong != 0;

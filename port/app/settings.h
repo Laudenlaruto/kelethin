@@ -34,6 +34,8 @@ struct MenuInput {
     bool click = false;
     bool any() const { return up || down || left || right || choose || back || previous || next || click || x >= 0; }
 };
+struct MenuRow { std::string name, value, about; bool operator==(const MenuRow &) const = default; };
+struct MenuPage { std::string name; std::vector<MenuRow> rows; bool operator==(const MenuPage &) const = default; };
 struct MenuAbout {              // what the first page tells
     std::string disc;           // the name of the image's file; empty: none chosen yet
     std::string says;           // what is wrong with it, or what it is
@@ -43,9 +45,12 @@ struct MenuAbout {              // what the first page tells
     int rate = 0;               // pictures a second of the display that the window is on; 0: not known
     std::string lastSaved = {};      // when the last game was saved, in a few words ("today, 09:38"); empty: `saves` is shown instead
     std::string complaint;      // about a file that was just chosen and is not it; the disc in use stays
+    std::vector<MenuPage> more = {};    // pages behind the settings' own, over the running game: what is changed there is for the program to do (MenuWish::CHANGE)
     bool operator==(const MenuAbout &) const = default;
 };
-enum class MenuWish { NOTHING, PLAY, DISC, FOLDER, QUIT, CLOSED };
+enum class MenuWish { NOTHING, PLAY, DISC, FOLDER, QUIT, CLOSED, CHANGE };
+struct MenuChange { int page = 0, row = 0, by = 0; };       // by: -1 left, 1 right, 0 the button
+MenuChange menuChange();        // the last one
 
 void menuOpen(bool beforeGame, int line = 0);      // line: of the first page, 1 is the disc's
 void menuClose();

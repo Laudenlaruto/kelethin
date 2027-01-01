@@ -15,6 +15,7 @@ A test program completed all 63 story levels in one session. No person has compl
 - The program can show more than 60 images each second. The game speed does not change.
 - A player can join during a game.
 - The start screen lets you select the disc image, the settings and the saved games.
+- You can change the level, the skills and the equipment of your character. See [Character editor](character-editor.md).
 - You can replace game textures with your own PNG files.
 - A display can show the frame rate, late images, and if the processor or the graphics card causes a delay. Push F3.
 - You can turn off each image improvement to get the original appearance.

@@ -25,6 +25,7 @@
 #include "../reference/start.h"
 #include "../render/gpu.h"
 #include "app.h"
+#include "character.h"
 #include "settings.h"
 
 #include <SDL3/SDL.h>
@@ -278,12 +279,23 @@ MenuWish menuTurn()
         if (menuIsOpen())
             menuClose(), wish = MenuWish::CLOSED;
         else
-            menuOpen(false);
+            menuOpen(false), characterOpens();
     } else if (menuIsOpen()) {
         in.up = fresh & UP, in.down = fresh & DOWN, in.left = fresh & LEFT, in.right = fresh & RIGHT, in.choose = fresh & (CROSS | START), in.back = fresh & CIRCLE, in.previous = fresh & L1, in.next = fresh & R1;
         wish = menuInput(in, about);
+        if (const MenuChange c = menuChange(); wish == MenuWish::CHANGE)
+            characterChange(c.page, c.row, c.by);
     }
+    about.more.clear();
     if (menuIsOpen()) {
+        static const char *const names[] = {"Character", "Skills", "Equipment"};
+        static CharacterRow rows[20];
+        for (int page = 0; page < 3 && !title.on; page++)
+            if (const int n = characterRows(page, rows, 20)) {
+                about.more.push_back({names[page], {}});
+                for (int k = 0; k < n; k++)
+                    about.more.back().rows.push_back({rows[k].name, rows[k].value, rows[k].about});
+            }
         int w = 0, h = 0;
         bool another = false;
         screenSize(w, h);

@@ -208,10 +208,15 @@ void item::setupHalo(description *d, float size)
     modelSetHalo(halos, 2);
 }
 
+#ifdef FAYDARK_PC
+const int NAMED = 733, OLD_NAMED = 0x45D17180;
+#endif
 void item::pack(description *d)
 {
 #ifdef FAYDARK_PC
-    d->entry.at = d->entry - itemTable;
+    // Named items have negative numbers, as on the PS2, where their table ends in front of the other one
+    itemTableEntry *e = d->entry;
+    d->entry.at = e >= namedItemTable && e < namedItemTable + NAMED ? int(e - namedItemTable) - NAMED : int(e - itemTable);
 #else
     d->entry = (itemTableEntry *)(d->entry - itemTable);
 #endif
@@ -219,7 +224,14 @@ void item::pack(description *d)
 
 void item::unpack(description *d)
 {
+#ifdef FAYDARK_PC
+    int n = d->entry.at;
+    if (unsigned(n - OLD_NAMED) < unsigned(NAMED))      // from before they had those numbers
+        n -= OLD_NAMED + NAMED;
+    d->entry = n >= -NAMED && n < 0 ? &namedItemTable[n + NAMED] : &itemTable[n];
+#else
     d->entry = &itemTable[FILE_OFFSET(d->entry)];
+#endif
 }
 
 void item::getPicSize(int size, description *d, int *width, int *height)
