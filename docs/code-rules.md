@@ -34,3 +34,7 @@ Small differences in calculations change prices, random levels and fights. Thus,
 - The compiler must not join a multiplication and an addition (`-ffp-contract=off`).
 
 Always build with `port/link.py`, because it applies these rules.
+
+## Data of the game
+
+`port/data/tables.inc` describes the variables that the port reads from the executable on the disc. Do not change it by hand. If a class or a variable of the original changes, make it again in the decompilation project: `tools/port_tables.py KELETHIN`.
