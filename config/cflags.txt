@@ -1,0 +1,191 @@
+# Compiler flags per build family (and, rarely, per file), added after the global
+# flags of the game code (configure.py / tools/eecc.py:
+# -O2 -G8 -ffast-math -mno-check-zero-division -fno-exceptions, RTTI on).
+#
+#   <path pattern>  <extra flags...>     (fnmatch; every matching line applies, in order)
+#
+# The retail binary has distinct build families (docs/decompiling.md, "Build
+# families"); each gets a source directory and a profile here. Add a line only
+# with evidence from the binary (exception data, division traps, sqrt calls...)
+# that covers the whole family or file, and say what it is.
+
+# Game code (src/main/): the global flags. The original was built with -finline-functions: in retail every unit has its small functions after its
+# static initialiser, and those defined above a caller are expanded in it. It is set for the files that hold a whole unit in the original's order.
+src/main/inventoryload.cpp  -finline-functions
+src/main/addpmlist.cpp  -finline-functions
+src/main/shopdaemon.cpp  -finline-functions
+src/main/displayquestinfo.cpp  -finline-functions
+# drawNewestQuickSpellMenu: the slot of the call behind the address of emptySpell is empty (0x1c5788), so the assembler did not know the size of it.
+# Of 16,956 functions only seven show where the sizes stand; the other six knew them (measured 2026-12-30).
+src/main/quickspellmenu.cpp  --externs-behind
+src/main/hudmsgcallback.cpp  -finline-functions
+src/main/player.cpp  -finline-functions
+src/main/startnewworld.cpp  -finline-functions
+src/main/worldinitworld.cpp  -finline-functions
+src/main/vblankhandler.cpp  -finline-functions
+src/main/model.cpp  -finline-functions
+src/main/resource.cpp  -finline-functions
+src/main/phproprun.cpp  -finline-functions
+src/main/runfrontend.cpp  -finline-functions
+src/main/drawcharactercallback.cpp  -finline-functions
+src/main/playsoundfordlg.cpp  -finline-functions
+src/main/gutchunk.cpp  -finline-functions
+src/main/body.cpp  -finline-functions
+src/main/prop.cpp  -finline-functions
+src/main/kdtreeleaf.cpp  -finline-functions
+src/main/megatileinst.cpp  -finline-functions
+
+# retail has its large start-up function in front of its small functions, and __tf5Skill expanded in the type_info functions behind it
+src/main/skill.cpp  -finline-functions
+
+# type_info functions that inline their bases' (stand-in declarations only): retail's bytes need the bases' __tf inlined
+# and the inline ones emitted (match.py gives 46 exact functions in the two files with these flags, 6 and 3 without).
+src/main/typeinfo4.cpp  -finline-functions -fkeep-inline-functions
+src/main/typeinfo5.cpp  -finline-functions -fkeep-inline-functions
+
+# Snowblind engine, the .srs module (VI* classes): all its divisions keep GCC's
+# zero check (`break 7`); no exception data, like the game.
+# (-G0: the engine never addresses data through gp)
+# The engine's source says malloc() and free(), names GCC knows; the link turns them into __wrap_malloc and __wrap_free.
+# -finline-functions: retail has a unit's small functions after its large ones and its static initialisers, and constructors expanded
+# in the initialisers although they also exist as functions.
+# The older ee-as leaves `jr ra` its nop after the second half of a two-instruction macro (retail always does; 2.96's as fills it);
+# -mips4: no nop between a float compare and its branch (822 pairs in the engine, none with one).
+# -fcheck-new: retail tests what operator new returns, although its declaration has no throw() (createAccount and ten others)
+src/engine/*    -mcheck-zero-division -finline-functions -fcheck-new -G0 --assembler=ee-gcc2.9-991111 -Wa,-mips4 -Isrc/lib/newlib-1.9.0/gccinc -include src/lib/newlib-1.9.0/wrap/malloc.h
+# string, tree, vector, deque: retail has instances of the unmodified headers of libstdc++ 2.95.3
+src/engine/stl_*.cpp  -DNDEBUG -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/std -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include
+src/engine/viwndgenericrenderer_key.cpp  -DNDEBUG -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/std -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include
+src/engine/virealminterface*.cpp  -DNDEBUG -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/std -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include
+src/engine/realmservice_constructors2.cpp  -DNDEBUG -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/std -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include
+src/engine/realmservice_forcedlogout.cpp  -DNDEBUG -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/std -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include
+src/engine/realmservice_resgetrealmstats.cpp  -DNDEBUG -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/std -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include
+src/engine/genericapi_genericconnection_2.cpp  -DNDEBUG -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/std -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include
+src/engine/base_bytestream_2.cpp  -DNDEBUG -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/std -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include
+src/engine/genericapi_genericapicore_2.cpp  -DNDEBUG -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/std -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include
+src/engine/genericapicore.cpp  -DNDEBUG -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/std -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include
+src/engine/service/*  -DNDEBUG -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/std -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include
+# Retail addresses cerr and the malloc handler absolutely in the expanded allocator code.
+src/engine/sgivector_assign.cpp  -G0
+# Its vector members are written with the allocator expanded by hand.
+src/engine/realmservice_nodes.cpp  -fno-inline-functions
+# MPI: retail defers the small functions to the end (inlining) and addresses its globals absolutely.
+src/engine/mpi.cpp  -finline-functions -G0
+
+# C libraries (Sony SDK, newlib, zlib, libxml2, crypto, network): zero checks on.
+src/lib/*       -mcheck-zero-division
+
+# Logitech's libraries: retail reaches their small variables with lui, never through $gp
+src/lib/lgaud/*  -G0
+# the keyboard library was built with -fno-strict-aliasing (KbmReaderThread loads its counts again behind every store); lgaud was not
+src/lib/lgkbm/*  -G0 -fno-strict-aliasing
+# the open part of Sony's DNAS library: the game's compiler
+src/lib/dnas/*  -G0
+# Sony SDK 2.8 libraries (src/lib/sce/README.md): Sony built them with its egcs-based
+# ee-gcc 2.9-ee-991111 at -O2 -G0 (it turns a final void call into a bare `j`, which 2.96 never does)
+# (991111-01: the only one that puts retail's two nops in front of div.s, TimerBusClock2Freq)
+src/lib/sce/*   --compiler=ee-gcc2.9-991111-01 --assembler=ee-gcc2.96 -G0 -fno-fast-math
+# the SDK's stubs for newlib: Sony's code and compiler
+src/lib/newlib/sceresetttyinit.c  --compiler=ee-gcc2.9-991111-01 --assembler=ee-gcc2.96 -G0 -fno-fast-math
+src/lib/sce/sceFsIobSemaMK.c  --compiler=ee-gcc2.9-991111-01 --assembler=ee-gcc2.9-991111-01 -G0 -fno-fast-math
+src/lib/sce/timer.c  --compiler=ee-gcc2.9-991111-01 --assembler=ee-gcc2.9-991111-01 -G0 -fno-fast-math
+src/lib/sce/iopreset.c  --compiler=ee-gcc2.9-991111-01 --assembler=ee-gcc2.9-991111-01 -G0 -fno-fast-math
+src/lib/sce/kputchar.c  --compiler=ee-gcc2.9-991111-01 --assembler=ee-gcc2.9-991111-01 -G0 -fno-fast-math
+src/lib/sce/dintr.c  --compiler=ee-gcc2.9-991111-01 --assembler=ee-gcc2.9-991111-01 -G0 -fno-fast-math
+
+# GCC/libstdc++ runtime: the only code with exception data (.eh_frame FDEs,
+# __EXCEPTION_TABLE__); zero checks on (__divdi3 & co.).
+src/runtime/*   -fexceptions -mcheck-zero-division
+
+# zlib 1.1.4 (src/lib/zlib/README.md): built with debug info (-g changes its register allocation and scheduling)
+src/lib/zlib/*  -mcheck-zero-division -finline-functions -G0 -g -Isrc/lib/zlib/sys
+
+# libxml2 2.3.6 (src/lib/libxml2/README.md)
+src/lib/libxml2/*  -mcheck-zero-division -finline-functions -G0 -g -Isrc/lib/libxml2/sys -Isrc/lib/libxml2/include -Isrc/lib/libxml2 --source-path=../ui/libxml/ --assembler=ee-gcc2.9-991111
+src/lib/libxml2/xpath.c  -include src/lib/libxml2/pad/xpath.h
+src/lib/libxml2/xpointer.c  -include src/lib/libxml2/pad/xpointer.h
+src/lib/libxml2/parser.c  -include src/lib/libxml2/pad/parser.h
+
+# newlib 1.9.0 (src/lib/newlib-1.9.0/README.md)
+src/lib/newlib-1.9.0/libc/ctype/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/ctype/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.9.0/libc/signal/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/signal/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.9.0/libc/stdio/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/stdio/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.9.0/libc/stdlib/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/stdlib/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.9.0/libc/string/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/string/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.9.0/libm/math/*  -mcheck-zero-division -G0 -g -fno-fast-math -fno-builtin -D_IEEE_LIBM -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc -Isrc/lib/newlib-1.9.0/libm/common --source-path=../../../../../../src/newlib/libm/math/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.9.0/libm/common/*  -mcheck-zero-division -G0 -g -fno-fast-math -fno-builtin -D_IEEE_LIBM -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc -Isrc/lib/newlib-1.9.0/libm/common --source-path=../../../../../../src/newlib/libm/common/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.9.0/libc/reent/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/reent/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.9.0/libc/locale/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/locale/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.9.0/libc/time/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/time/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.9.0/libc/stdlib/atexit.c  -include src/lib/newlib-1.9.0/wrap/malloc.h
+src/lib/newlib-1.9.0/libc/errno/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/errno/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.8.2/libc/stdio/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/stdio/ --assembler=ee-gcc2.9-991111
+src/lib/newlib-1.8.2/libc/string/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/string/ --assembler=ee-gcc2.9-991111
+# newlib, snapshot of about October 2000 (src/lib/newlib-2000-10/README.md)
+src/lib/newlib-2000-10/libc/stdio/*  -mcheck-zero-division -G0 -g -fno-fast-math -DMISSING_SYSCALL_NAMES -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../../../../../src/newlib/libc/stdio/ --assembler=ee-gcc2.9-991111 -Isrc/lib/newlib-1.9.0/libc/stdio
+
+# newlib 1.10.0: the single-precision fdlibm (src/lib/newlib-1.10.0/README.md)
+src/lib/newlib-1.10.0/libm/math/*  -mcheck-zero-division -G0 -g -fno-fast-math -fno-builtin -D_IEEE_LIBM -D_FLT_LARGEST_EXPONENT_IS_NORMAL -D_FLT_NO_DENORMALS -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc -Isrc/lib/newlib-1.10.0/libm/common --source-path=../../../../../../src/newlib/libm/math/
+src/lib/newlib-1.10.0/libm/common/*  -mcheck-zero-division -G0 -g -fno-fast-math -fno-builtin -D_IEEE_LIBM -D_FLT_LARGEST_EXPONENT_IS_NORMAL -D_FLT_NO_DENORMALS -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc -Isrc/lib/newlib-1.10.0/libm/common --source-path=../../../../../../src/newlib/libm/common/
+src/lib/newlib-1.10.0/libm/math/ef_fmod.c  -mcheck-zero-division -G0 -g -fno-fast-math -fno-builtin -D_IEEE_LIBM -D_FLT_LARGEST_EXPONENT_IS_NORMAL -D_FLT_NO_DENORMALS -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc -Isrc/lib/newlib-1.10.0/libm/common --source-path=../../../../../../src/newlib/libm/math/ --assembler=ee-gcc2.9-991111-01
+
+# libio of GCC 2.95.3 (src/lib/libio-2.95.3/README.md)
+src/lib/libio-2.95.3/*  -mcheck-zero-division -G0 -g -fno-fast-math -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc -include src/lib/newlib-1.9.0/wrap/malloc.h --source-path=../../../../src/libio/ --assembler=ee-gcc2.9-991111
+
+src/lib/libio-2.95.3/*.cc  -fexceptions
+
+# libstdc++ of GCC 2.95.3: string and allocator instantiations (src/lib/libstdc++-2.95.3/README.md)
+src/lib/libstdc++-2.95.3/*  -mcheck-zero-division -G0 -g -fno-fast-math -Isrc/lib/libstdc++-2.95.3 -Isrc/lib/libstdc++-2.95.3/stl -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc -include src/lib/newlib-1.9.0/wrap/malloc.h --source-path=../../../../src/libstdc++/ --assembler=ee-gcc2.9-991111
+
+# GCC's sources of 2000-10-03, the toolchain's date (src/lib/gcc-20001003/README.md)
+src/lib/gcc-20001003/libio/*  -mcheck-zero-division -G0 -g -fno-fast-math -Isrc/lib/libio-2.95.3/gen -Isrc/lib/libio-2.95.3 -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc -include src/lib/newlib-1.9.0/wrap/malloc.h --source-path=../../../../src/libio/ --assembler=ee-gcc2.9-991111
+src/lib/gcc-20001003/libio/*.cc  -fexceptions
+src/lib/gcc-20001003/gcc/*  -mcheck-zero-division -G0 -g -fno-fast-math -DIN_GCC -DIN_LIBGCC2 -D__GCC_FLOAT_NOT_NEEDED -DHAVE_GTHR_DEFAULT -Dinhibit_libc -Isrc/lib/gcc-20001003/gen -Isrc/lib/gcc-20001003/gcc -Isrc/lib/gcc-20001003/gcc/config -Isrc/lib/gcc-20001003/include -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../gcc/ --assembler=ee-gcc2.9-991111
+src/lib/gcc-20001003/gcc/frame-dwarf2.c  -include src/lib/newlib-1.9.0/wrap/malloc.h
+src/lib/gcc-20001003/gcc/cp/*  -mcheck-zero-division -G0 -g -fno-fast-math -fexceptions -Isrc/lib/gcc-20001003/gen -Isrc/lib/gcc-20001003/gcc/cp/inc -Isrc/lib/gcc-20001003/gcc/cp -Isrc/lib/gcc-20001003/gcc -Isrc/lib/gcc-20001003/include -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc -include src/lib/gcc-20001003/pre/cp.h --source-path=../../gcc/cp/ --assembler=ee-gcc2.9-991111
+src/lib/gcc-20001003/gcc/_fixsfdi.c  --assembler=ee-gcc2.96
+src/lib/newlib-1.9.0/libc/stdlib/mallocr_o.c  -DMALLOC_ALIGNMENT=16 -DSIZE_T_SMALLER_THAN_LONG
+src/lib/newlib-1.9.0/libc/stdlib/freer.c  -DMALLOC_ALIGNMENT=16 -DSIZE_T_SMALLER_THAN_LONG
+src/lib/newlib-1.9.0/libc/stdlib/reallocr.c  -DMALLOC_ALIGNMENT=16 -DSIZE_T_SMALLER_THAN_LONG
+src/lib/newlib-1.9.0/libc/stdlib/callocr.c  -DMALLOC_ALIGNMENT=16 -DSIZE_T_SMALLER_THAN_LONG
+src/lib/newlib-1.9.0/libc/stdlib/malignr.c  -DMALLOC_ALIGNMENT=16 -DSIZE_T_SMALLER_THAN_LONG
+src/lib/newlib-1.9.0/libc/stdlib/mallinfor.c  -DMALLOC_ALIGNMENT=16 -DSIZE_T_SMALLER_THAN_LONG
+src/lib/newlib-1.9.0/libc/stdlib/mallstatsr.c  -DMALLOC_ALIGNMENT=16 -DSIZE_T_SMALLER_THAN_LONG
+src/lib/newlib-1.9.0/libc/stdlib/malloptr.c  -DMALLOC_ALIGNMENT=16 -DSIZE_T_SMALLER_THAN_LONG
+src/lib/newlib/malloc.c  -G0 -g
+src/lib/newlib/mlock.c  -G0 -g
+src/runtime/ee_dpbit.c  -mcheck-zero-division -G0 -g -fno-fast-math -DIN_GCC -DIN_LIBGCC2 -D__GCC_FLOAT_NOT_NEEDED -DHAVE_GTHR_DEFAULT -Isrc/lib/gcc-20001003/gen -Isrc/lib/gcc-20001003/gcc -Isrc/lib/gcc-20001003/gcc/config -Isrc/lib/gcc-20001003/include -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --assembler=ee-gcc2.9-991111 -Isrc/runtime
+src/runtime/ee_fpbit.c  -mcheck-zero-division -G0 -g -fno-fast-math -DIN_GCC -DIN_LIBGCC2 -D__GCC_FLOAT_NOT_NEEDED -DHAVE_GTHR_DEFAULT -Isrc/lib/gcc-20001003/gen -Isrc/lib/gcc-20001003/gcc -Isrc/lib/gcc-20001003/gcc/config -Isrc/lib/gcc-20001003/include -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --assembler=ee-gcc2.9-991111 -Isrc/runtime
+src/lib/gcc-20001003/ee/*  -Isrc/lib/gcc-20001003/ee -mcheck-zero-division -G0 -g -fno-fast-math -DIN_GCC -DIN_LIBGCC2 -D__GCC_FLOAT_NOT_NEEDED -DHAVE_GTHR_DEFAULT -Dinhibit_libc -Isrc/lib/gcc-20001003/gen -Isrc/lib/gcc-20001003/gcc -Isrc/lib/gcc-20001003/gcc/config -Isrc/lib/gcc-20001003/include -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc --source-path=../../gcc/ --assembler=ee-gcc2.9-991111 -include src/lib/newlib-1.9.0/wrap/malloc.h
+src/lib/gcc-20001003/ee/_eh.c  -fexceptions
+# LibTomCrypt 0.75's mpi.c, compiled as C++ (src/lib/libtomcrypt-0.75/README.md)
+src/lib/libtomcrypt-0.75/*  -x c++ -finline-functions -G0 -w -DMPI -DRIJNDAEL -DSHA1 -DSHA256 -DCTR -DYARROW -DMRSA -DXCALLOC=calloc -DXFREE=free -Isrc/lib/libtomcrypt-0.75/sys -Isrc/lib/libtomcrypt-0.75 --assembler=ee-gcc2.9-991111
+# LibTomCrypt before 0.75: aes.c, as C++ (src/lib/libtomcrypt-old/README.md)
+src/lib/libtomcrypt-old/*  -x c++ -G0 -w -DMPI -DRIJNDAEL -DBLOWFISH -DSHA1 -DSHA256 -DCTR -DYARROW -DMRSA -Isrc/lib/libtomcrypt-0.75/sys -Isrc/lib/libtomcrypt-old
+
+# RSA BSAFE Crypto-C (src/lib/bsafe/README.md): built with the engine's ee-gcc 2.96, -O2 -G0, zero checks, no strict aliasing
+src/lib/bsafe/*  -G0 -fno-strict-aliasing -w -Isrc/lib/bsafe
+# SSLeay 0.9.1b (src/lib/ssleay-0.9.1b/README.md): what RSA's SSL-C in the game grew out of; Sony's egcs-based compiler
+src/lib/ssleay-0.9.1b/*  --compiler=ee-gcc2.9-991111 --assembler=ee-gcc2.96 -G0 -fno-strict-aliasing -w -DL_ENDIAN -DNO_ASM -DNO_SOCK -DNO_FP_API -DNO_ERR -Isrc/lib/ssleay-0.9.1b/sys -Isrc/lib/ssleay-0.9.1b/crypto -Isrc/lib/ssleay-0.9.1b/. -Isrc/lib/ssleay-0.9.1b/crypto/asn1 -Isrc/lib/ssleay-0.9.1b/crypto/bf -Isrc/lib/ssleay-0.9.1b/crypto/bio -Isrc/lib/ssleay-0.9.1b/crypto/bn -Isrc/lib/ssleay-0.9.1b/crypto/buffer -Isrc/lib/ssleay-0.9.1b/crypto/cast -Isrc/lib/ssleay-0.9.1b/crypto/comp -Isrc/lib/ssleay-0.9.1b/crypto/des -Isrc/lib/ssleay-0.9.1b/crypto/dh -Isrc/lib/ssleay-0.9.1b/crypto/dsa -Isrc/lib/ssleay-0.9.1b/crypto/err -Isrc/lib/ssleay-0.9.1b/crypto/evp -Isrc/lib/ssleay-0.9.1b/crypto/hmac -Isrc/lib/ssleay-0.9.1b/crypto/idea -Isrc/lib/ssleay-0.9.1b/crypto/lhash -Isrc/lib/ssleay-0.9.1b/crypto/md2 -Isrc/lib/ssleay-0.9.1b/crypto/md5 -Isrc/lib/ssleay-0.9.1b/crypto/mdc2 -Isrc/lib/ssleay-0.9.1b/crypto/objects -Isrc/lib/ssleay-0.9.1b/crypto/pem -Isrc/lib/ssleay-0.9.1b/crypto/pkcs7 -Isrc/lib/ssleay-0.9.1b/crypto/rand -Isrc/lib/ssleay-0.9.1b/crypto/rc2 -Isrc/lib/ssleay-0.9.1b/crypto/rc4 -Isrc/lib/ssleay-0.9.1b/crypto/rc5 -Isrc/lib/ssleay-0.9.1b/crypto/ripemd -Isrc/lib/ssleay-0.9.1b/crypto/rsa -Isrc/lib/ssleay-0.9.1b/crypto/sha -Isrc/lib/ssleay-0.9.1b/crypto/stack -Isrc/lib/ssleay-0.9.1b/crypto/x509 -Isrc/lib/ssleay-0.9.1b/ssl
+# SSLeay 0.9.1b (RSA's assembler fills the delay slot of a plain jump, as 2.96's does, and pads short loops, as 991111-01's does; no package has one that does both)
+src/lib/ssleay-0.9.1b/crypto/bn/bn_lib.c  --assembler=ee-gcc2.9-991111-01
+# These two depend on what lies behind a heap block of the compiler (tools/oldmalloc/oldmalloc.c); no other function of the library does
+src/lib/ssleay-0.9.1b/crypto/md5/md5_dgst.c  --old-malloc
+src/lib/ssleay-0.9.1b/crypto/sha/sha1dgst.c  --old-malloc
+# SSLeay 0.9.1b (retail's RC2-CBC was compiled without optimisation: every variable is read from the stack)
+src/lib/ssleay-0.9.1b/crypto/rc2/rc2_cbc.c  -O0
+src/lib/ssleay-0.9.1b/crypto/bn/*  --source-path=./bn/../bn/
+src/lib/ssleay-0.9.1b/crypto/bio/*  --source-path=./bio/../bio/
+src/lib/ssleay-0.9.1b/crypto/err/*  --source-path=./err/../err/
+src/lib/ssleay-0.9.1b/crypto/evp/*  --source-path=./evp/../evp/
+src/lib/ssleay-0.9.1b/crypto/asn1/*  --source-path=./crypto/asn1/../../crypto/asn1/
+src/lib/ssleay-0.9.1b/crypto/x509/*  --source-path=./crypto/x509/../../crypto/x509/
+src/lib/ssleay-0.9.1b/ssl/*  --source-path=./ssl/../ssl/
+# Logitech's part of the voice codec: malloc and free by their C names, as in the GSM library (lgCodecOpen)
+src/lib/lgcodec/*  -include src/lib/newlib-1.9.0/wrap/malloc.h -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc
+# GSM 06.10 (src/lib/gsm-1.0/README.md), the library in the voice codec
+src/lib/gsm-1.0/*  -include src/lib/newlib-1.9.0/wrap/malloc.h -Isrc/lib/gsm-1.0 -Isrc/lib/newlib-1.9.0/libc/include -Isrc/lib/newlib-1.9.0/gccinc -DHAS_STDLIB_H -DHAS_STRING_H -w -DSASR -DNDEBUG -DLTP_CUT -O3
+# Logitech's timer: retail reaches its two variables with lui, not through $gp (0x2e7814, 0x2e7864)
+src/main/get_time.cpp  -G0
+# createByName (a draft): retail expands the constructors of its objects in place
+src/main/createbyname.cpp  -finline-functions

@@ -1,0 +1,17 @@
+# Globals the original declared `volatile` (tools/fakematch.py accepts `volatile` in their declarations).
+# Format: <name>  <evidence>
+# A global belongs here only when both hold:
+#   - it is shared with an interrupt handler or another thread (name the handler/thread and how it uses it);
+#   - declared volatile in every file that uses it, it fixes or improves drafts and breaks no matched function
+#     (tools/volatile_audit.py). A global that breaks a matched function was not volatile.
+# Never: literal-pool constants (D_0047F.../D_0048...: write the literal), locals, or data nothing else touches.
+
+texDecodeStarted   shared with texDecompressThread (the decompression thread sets it); fixes textureLockCacheBuffer, texProcessDecompress, textureClear
+decodeQHead        decode request ring, consumed by texDecompressThread; with decodeQTail fixes textureClear
+decodeQTail        decode request ring, advanced by texDecompressThread; fixes textureClear (re-read for decodeQHead = decodeQTail)
+draw               shared with vblankHandler (the vblank interrupt scans draw+0x24.. and writes draw+0x38/0x3C); fixes engineGetField
+loadingScreenRequestExit shared with loadThreadMain (the loading-screen thread loops until it is set); fixes coreStartLoadingScreen (its store stays out of StartThread's delay slot)
+vblankCount       incremented by vblankHandler (the vertical blank interrupt); engineSyncVBlank re-reads it while waiting
+vblankField       written by vblankHandler each blank; with vblankCount fixes engineSyncVBlank (lbu + sign extension)
+decodeQ           decode request ring, consumed by texDecompressThread; with decodeQHead fixes texCacheData (slot stored before the head)
+Init_seq shared with _sceCd_Poff_Intr (the SIF command handler of the power-off request reads it, sceCdInit writes it); fixes sceCdInit
