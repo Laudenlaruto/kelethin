@@ -170,7 +170,7 @@ inline void endLoadingScreen()
 }
 
 #ifdef FAYDARK_PC
-extern void (*host_title)();        // pc/platform/host.cpp
+extern void (*host_title)();        // port/platform/host.cpp
 #endif
 
 // Runs the game until something asks to leave it: loads the level that levelName names, steps the game and draws, once a frame.

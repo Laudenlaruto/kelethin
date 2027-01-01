@@ -9,7 +9,7 @@ Do not add game data or images of the game to the repository.
 Run this test after each change. It draws 24 frames of each level and compares all the draw lists:
 
 ```bash
-pc/drawtest/run.sh IMAGE 24
+port/drawtest/run.sh IMAGE 24
 ```
 
 The correct result is `58 of 58 levels draw the same for 24 frames`.
@@ -17,67 +17,67 @@ The correct result is `58 of 58 levels draw the same for 24 frames`.
 After a change to the game code, also compare each object during play. `1234` sets the random numbers:
 
 ```bash
-pc/reference/layout.py
+port/reference/layout.py
 ```
 
 ```bash
-pc/link.py playtest pc/playtest/*.cpp pc/reference/*.cpp
+port/link.py playtest port/playtest/*.cpp port/reference/*.cpp
 ```
 
 ```bash
-FIGHT=1 pc/playtest/run.sh IMAGE 600 1234
+FIGHT=1 port/playtest/run.sh IMAGE 600 1234
 ```
 
 To find program stops, let a test player push random buttons in all levels. This example shows 1500 frames with random number 7 and two players:
 
 ```bash
-pc/app/everything.sh IMAGE 1500 7 2
+port/app/everything.sh IMAGE 1500 7 2
 ```
 
 ## Other tests
 
-Run `leveltest` first. It writes `build/pc/program.elf`, which other tests use.
+Run `leveltest` first. It writes `build/port/program.elf`, which other tests use.
 
 The world of each level:
 
 ```bash
-pc/link.py leveltest pc/leveltest/*.cpp && pc/leveltest/run.sh IMAGE
+port/link.py leveltest port/leveltest/*.cpp && port/leveltest/run.sh IMAGE
 ```
 
 All objects of each level after the load:
 
 ```bash
-pc/link.py objecttest pc/objecttest/*.cpp pc/reference/*.cpp && pc/objecttest/run.sh IMAGE 1234
+port/link.py objecttest port/objecttest/*.cpp port/reference/*.cpp && port/objecttest/run.sh IMAGE 1234
 ```
 
 Items from the same random numbers:
 
 ```bash
-pc/link.py itemtest pc/itemtest/*.cpp && build/pc/itemtest build/pc/program.elf 1000
+port/link.py itemtest port/itemtest/*.cpp && build/port/itemtest build/port/program.elf 1000
 ```
 
 Texts that the game makes:
 
 ```bash
-pc/link.py texttest pc/texttest/*.cpp pc/reference/*.cpp && build/pc/texttest IMAGE
+port/link.py texttest port/texttest/*.cpp port/reference/*.cpp && build/port/texttest IMAGE
 ```
 
 All files on the disc, and the memory manager:
 
 ```bash
-pc/link.py disctest pc/disctest/*.cpp && pc/disctest/check.py IMAGE
+port/link.py disctest port/disctest/*.cpp && port/disctest/check.py IMAGE
 ```
 
 ## Memory errors
 
-`SANITIZE=address pc/app/build.sh` makes `build/pc-address/champions`, which finds memory errors.
+`SANITIZE=address port/app/build.sh` makes `build/port-address/champions`, which finds memory errors.
 
 ## Run the program without a window
 
 This example shows 1100 frames of one level with two simulated controllers and saves the last frame:
 
 ```bash
-build/pc/champions IMAGE --hidden --fast --saves build/card --level kelethin --players 2 --frames 1100 --press "5 plug1, 5 plug2, 900 walkleft2 100" --shot build/last.png
+build/port/champions IMAGE --hidden --fast --saves build/card --level kelethin --players 2 --frames 1100 --press "5 plug1, 5 plug2, 900 walkleft2 100" --shot build/last.png
 ```
 
 | Option | Function |
@@ -89,4 +89,4 @@ build/pc/champions IMAGE --hidden --fast --saves build/card --level kelethin --p
 | `--random N` | Pushes random buttons |
 | `--start` | Shows the start screen |
 
-The start of `pc/app/main.cpp` lists all options.
+The start of `port/app/main.cpp` lists all options.

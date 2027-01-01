@@ -28,9 +28,9 @@ The comment `// PC64:` shows code that does not work in 64 bits yet.
 
 Small differences in calculations change prices, random levels and fights. Thus, the port calculates as the PlayStation 2 does:
 
-- Results are cut off, not rounded. `PS2Numbers` in `pc/platform/platform.h` sets this.
-- Division and square root of `float` values are rounded (`pc/platform/numbers.cpp`).
-- The port uses the original values of constants and the original sequence of the steps (`pc/cc.py` and `pc/oldfold.py`).
+- Results are cut off, not rounded. `PS2Numbers` in `port/platform/platform.h` sets this.
+- Division and square root of `float` values are rounded (`port/platform/numbers.cpp`).
+- The port uses the original values of constants and the original sequence of the steps (`port/cc.py` and `port/oldfold.py`).
 - The compiler must not join a multiplication and an addition (`-ffp-contract=off`).
 
-Always build with `pc/link.py`, because it applies these rules.
+Always build with `port/link.py`, because it applies these rules.

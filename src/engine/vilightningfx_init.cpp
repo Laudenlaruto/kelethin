@@ -11,7 +11,7 @@ int rand(void);
 unsigned int VIHashResourceID(const char *name);
 }
 
-extern ptrint sMaterialHandle_0118F2B4;     // PC64: 8 bytes, pc/data/tables.inc has and fills 4
+extern ptrint sMaterialHandle_0118F2B4;     // PC64: 8 bytes, port/data/tables.inc has and fills 4
 
 int VILightningFxInit(VIRaster &raster, VIDictionary &dictionary)
 {

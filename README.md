@@ -19,7 +19,7 @@ The game operates on a Mac with Apple silicon. No person has completed it from s
 2. Build the program in the folder of this repository:
 
    ```bash
-   pc/app/bundle.sh
+   port/app/bundle.sh
    ```
 
 3. Open `build/Champions of Norrath.app`.
@@ -39,13 +39,13 @@ You must have a computer with an x86-64 processor and a Vulkan driver. We tested
 2. Build the program in the folder of this repository:
 
    ```bash
-   pc/app/build.sh
+   port/app/build.sh
    ```
 
 3. Start the program:
 
    ```bash
-   build/pc/champions
+   build/port/champions
    ```
 
 4. Select **Disc Image**. Then select your `.iso` file.
@@ -58,7 +58,7 @@ You must have a computer with an x86-64 processor and a Vulkan driver. We tested
 - [Co-op](docs/co-op.md)
 - [Your files](docs/files.md) and [replacement textures](docs/textures.md)
 - [Status and features](docs/status.md)
-- For developers: [the port](pc/README.md), [tests](docs/testing.md), [code rules](docs/code-rules.md)
+- For developers: [the port](port/README.md), [tests](docs/testing.md), [code rules](docs/code-rules.md)
 
 ## License
 

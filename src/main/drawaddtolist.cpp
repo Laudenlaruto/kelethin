@@ -152,7 +152,7 @@ extern void (*drawingLists)();
 int reloadDMA(int cause)
 {
 #ifdef FAYDARK_PC
-    // All of it drives the DMA channels of the GIF and the VIF1. Here the renderer gets the finished lists at once (pc/platform/drawing.h).
+    // All of it drives the DMA channels of the GIF and the VIF1. Here the renderer gets the finished lists at once (port/platform/drawing.h).
     if (cause == -1 && drawingLists)
         drawingLists();
     if (cause == -1)

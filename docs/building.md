@@ -18,7 +18,7 @@ You must have:
 2. Go to the folder of this repository. Then build the program:
 
    ```bash
-   pc/app/bundle.sh
+   port/app/bundle.sh
    ```
 
    The first build takes approximately two minutes on an M2 Pro.
@@ -48,13 +48,13 @@ We tested the program on Ubuntu 26.04 only. The test computer did not have a rea
 2. Go to the folder of this repository. Then build the program:
 
    ```bash
-   pc/app/build.sh
+   port/app/build.sh
    ```
 
 3. Start the program:
 
    ```bash
-   build/pc/champions
+   build/port/champions
    ```
 
 4. Select **Disc Image**. Then select your `.iso` file.
@@ -63,7 +63,7 @@ We tested the program on Ubuntu 26.04 only. The test computer did not have a rea
 If the file window does not open, give the disc image on the command line. The game then starts without the start screen:
 
 ```bash
-build/pc/champions "/path/to/your game.iso"
+build/port/champions "/path/to/your game.iso"
 ```
 
 ## Repository contents
@@ -71,10 +71,10 @@ build/pc/champions "/path/to/your game.iso"
 | Folder | Contents |
 |---|---|
 | `src/` | The decompiled game code, and the parts of its C library that the port uses |
-| `pc/` | The port: graphics, sound, controls, start screen and tests |
+| `port/` | The port: graphics, sound, controls, start screen and tests |
 | `docs/` | Instructions for players and builders |
 | `config/` | Names, addresses and compiler settings for the build |
 
 Some comments in `src/` refer to files in `tools/` and `docs/`. Those files are in the decompilation project, not in this repository. We did not include the online lobby, the network libraries or the PlayStation 2 system libraries.
 
-Refer to [pc/README.md](../pc/README.md) for the parts of the port.
+Refer to [port/README.md](../port/README.md) for the parts of the port.

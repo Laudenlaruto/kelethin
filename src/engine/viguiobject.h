@@ -57,7 +57,7 @@ public:
     void AdjustX();
     bool HasTiles() const { return tileSet != -1; }     // ours
 
-    static ptrint m_alphaFillMaterial;     // PC64: defined nowhere yet, pc/data/tables.inc lacks it
+    static ptrint m_alphaFillMaterial;     // PC64: defined nowhere yet, port/data/tables.inc lacks it
 
     char name[32];              // 0x00
     GUIType type;               // 0x20

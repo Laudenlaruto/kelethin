@@ -555,7 +555,7 @@ void doSuperSample(int second, int full, bool plain)
         *copyScreenFrame = (displayBuffer1StartAddress >> 13) | 0xA0000;
     FlushCache(0);
 #ifdef FAYDARK_PC
-    if (drawingShown) {         // a renderer that shows the picture itself (pc/platform/drawing.h)
+    if (drawingShown) {         // a renderer that shows the picture itself (port/platform/drawing.h)
         drawingShown(*copyScreenAlpha, ir, ig, ib, engineDisplayDisable != 0);
         return;
     }
@@ -795,7 +795,7 @@ void engineInit(float volume)
     sscanf(D_00484450, D_00484458, &number);
     strtod(D_00484460, 0);
 #ifdef FAYDARK_PC
-    extern char gameHeap[];             // pc/platform/system.cpp
+    extern char gameHeap[];             // port/platform/system.cpp
     extern int gameHeapSize;
     int heap = gameHeapSize;
     char *start = gameHeap;

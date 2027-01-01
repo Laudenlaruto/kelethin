@@ -847,7 +847,7 @@ void Camera::doNormalCam()
     Point3 d;
     Point3 eye;
 #ifdef FAYDARK_PC
-    extern bool (*host_view)(float *eye, float *toward);        // pc/platform/host.cpp: a view that is not the player's
+    extern bool (*host_view)(float *eye, float *toward);        // port/platform/host.cpp: a view that is not the player's
     if (host_view && !nmPlayers) {          // nobody plays: behind the start screen
         Point3 toward;
         if (host_view(&eye.x, &toward.x)) {
@@ -940,7 +940,7 @@ void Camera::doNormalCam()
     BuildMatrix(worldCameraPos.x, worldCameraPos.y, worldCameraPos.z, 0);
     float dist;
 #ifdef FAYDARK_PC
-    extern float host_camera;           // pc/platform/host.cpp: the player's choice
+    extern float host_camera;           // port/platform/host.cpp: the player's choice
     const float zoomDist = this->zoomDist * host_camera;
 #endif
     if (maxHeight != -1.0f) {

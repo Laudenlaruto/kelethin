@@ -48,7 +48,7 @@ template <class T> inline int FILE_OFFSET(const FilePointer<T> &p) { return p.at
 
 #define KEPT __attribute__((used))
 
-// Memory of the game's instead of the hardware (pc/platform/device.cpp); what is written there is for the renderer. The DMA's addresses are distances like FilePointer's.
+// Memory of the game's instead of the hardware (port/platform/device.cpp); what is written there is for the renderer. The DMA's addresses are distances like FilePointer's.
 ptrint devicePlace(unsigned int address);
 #define DEVICE(address) devicePlace(address)
 int addressSeed(const void *p);
@@ -56,7 +56,7 @@ int addressSeed(const void *p);
 #define DMA_ADDRESS(p) (long)(unsigned int)((char *)(p) - gameMemory)
 
 // usprintf takes its arguments as floats, the addresses of texts, too. A float holds no address here, so it gets a number that stands for one, and usprintf asks for the address
-// (pc/platform/device.cpp). The number is good for the next 4095 texts.
+// (port/platform/device.cpp). The number is good for the next 4095 texts.
 int textArgument(const void *text);
 const void *textOfArgument(float number);
 #define TEXT_ARGUMENT(p) textArgument(p)

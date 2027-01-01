@@ -945,7 +945,7 @@ struct ShortCode {
 // The same with 1126 lines (of the H-blank counter) less: what a row of blocks can take.
 #ifdef FAYDARK_PC
 extern bool hostOn();
-extern bool hostHasTime(int of, int thousandths);       // pc/platform/host.cpp
+extern bool hostHasTime(int of, int thousandths);       // port/platform/host.cpp
 #endif
 static inline int rowTimeIsUp()
 {

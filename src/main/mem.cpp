@@ -19,7 +19,7 @@ void blockAllocInit()
 {
     char *p = dataBlock;
 #ifdef FAYDARK_PC
-    // The objects have 8-byte pointers here: blocks twice as large, and pc/data gives dataBlock twice the room.
+    // The objects have 8-byte pointers here: blocks twice as large, and port/data gives dataBlock twice the room.
     static int doubled[3];
     for (int i = 0; i < 3; i++)
         if (region[i].blockSize != doubled[i])
@@ -80,7 +80,7 @@ void memClearMark(int group)
 }
 
 #ifdef FAYDARK_PC
-void hostLoads();                   // pc/platform/host.cpp
+void hostLoads();                   // port/platform/host.cpp
 #endif
 void memInit(void *base, int size)
 {

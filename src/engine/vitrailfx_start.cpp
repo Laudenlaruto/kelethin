@@ -12,7 +12,7 @@ class VIDictionary;
 void *operator new[](__SIZE_TYPE__ size) throw();
 #endif
 
-extern ptrint sMaterialHandle_0118E7D8;     // PC64: 8 bytes, pc/data/tables.inc has and fills 4
+extern ptrint sMaterialHandle_0118E7D8;     // PC64: 8 bytes, port/data/tables.inc has and fills 4
 extern VITrailFx *sTrailFxPool;
 static VILList sFreeTrailFx;
 static VILList sActiveTrailFx;
