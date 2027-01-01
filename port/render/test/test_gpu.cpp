@@ -222,7 +222,7 @@ static uint32_t gameTexture()
     memcpy(t, size, sizeof size), memcpy(t + 12, &width, 4), memcpy(t + 16, &packet, 4);
     return keep(t, sizeof t);
 }
-static void secondPicture(render::Gpu &g, uint32_t texture, float moved, bool edge = false)
+static void secondPicture(render::Gpu &g, uint32_t texture, float moved, bool edge = false, bool full = false)
 {
     static const Bytes vu(16384);
     std::vector<ps2::Record> records;
@@ -245,6 +245,8 @@ static void secondPicture(render::Gpu &g, uint32_t texture, float moved, bool ed
     Packet shadow = start(FRAME, 2 << 16);
     shadow.set(XYOFFSET, 1024 * 16 | uint64_t(1024 * 16) << 32), shadow.set(SCISSOR, 127ull << 16 | 127ull << 48), shadow.set(ZBUF, 1ull << 32), shadow.set(TEST, 1 << 16 | 1 << 17);
     shadow.set(PRIM, SPRITE), shadow.color(0, 0, 0, 0), shadow.box(0, 0, 128, 128, 0), shadow.set(PRIM, TRIANGLE), shadow.color(200, 200, 255, 128), shadow.xyz(10, 20, 0), shadow.xyz(110, 40, 0), shadow.xyz(50, 120, 0);
+    if (full)                                           // over all of its picture
+        shadow.xyz(-200, -10, 0), shadow.xyz(400, -10, 0), shadow.xyz(60, 600, 0);
     record(shadow, 0x10, texture, 2);
     Packet laid = start(0x0F, 0);
     laid.plain(), laid.set(ALPHA, 2 | 0 << 2 | 2 << 4 | 1 << 6 | 100ull << 32), laid.set(TEX0, tex0(page, 2, 0, 7, 7, 1, 0)), laid.set(CLAMP, 5), laid.set(PRIM, SPRITE | TEXTURED | TEXELS | BLENDED);
@@ -329,6 +331,12 @@ static int write(const char *file, bool window, bool seen, const char *folder)
         g->again(1), take("lists, all the way");
         expect("in the shadow", shown.back(), 600, 200, 0, 0, 0);
         g->between = false;
+        secondPicture(*g, texture, 0), g->finish();
+        const Bytes clean = g->picture();
+        secondPicture(*g, texture, 0, false, true), g->finish(), secondPicture(*g, texture, 0), g->finish();
+        checks++;
+        if (g->picture() != clean)
+            failures++, printf("%s: something of the shadow before is left\n", name.c_str());
         secondPicture(*g, texture, 0, true), g->finish(), take("lists, copied at the edge");
         if (window) {                                   // as present() shows it: in colours, mixed with the one before, and something laid over it
             Bytes over;

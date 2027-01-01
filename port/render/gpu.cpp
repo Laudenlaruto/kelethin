@@ -828,8 +828,10 @@ void Gpu::Inside::primitive(const ps2::Vertex *v, int count)
     if (type == 6) {                                            // a rectangle: everything but place and texture from the second corner
         a.z = b.z, a.r = b.r, a.g = b.g, a.b = b.b, a.a = b.a, a.q = b.q;
         // The PS2 looks at the corner of its coarse pixels and this at the middle of fine ones: back by the difference, and the texture with it, so that pieces side by side touch
-        if (s.target == MAIN && b.x != a.x && b.y != a.y) {
-            const float dx = std::max(0.0f, 0.5f - 0.5f * view / float(this->width)), dy = std::max(0.0f, 0.5f - 0.5f * 448 / float(this->height));
+        // (and nothing is left at the edge of a shadow's square, where it would stay for ever: black lines on the ground)
+        if (b.x != a.x && b.y != a.y) {
+            const bool main = s.target == MAIN;
+            const float dx = std::max(0.0f, 0.5f - 0.5f * (main ? view / float(this->width) : 128 / float(shadowSize))), dy = std::max(0.0f, 0.5f - 0.5f * (main ? 448 / float(this->height) : 128 / float(shadowSize)));
             const float ds = (b.s - a.s) / (b.x - a.x) * dx, dt = (b.t - a.t) / (b.y - a.y) * dy;
             for (ps2::Vertex *p : {&a, &b})
                 p->x -= dx, p->y -= dy, p->s -= ds, p->t -= dt;
