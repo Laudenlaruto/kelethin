@@ -908,11 +908,19 @@ extern int engineFullFrameMode;
 int vqDecompress(_texture *t, int page);
 extern "C" int SleepThread(void);
 
+#ifdef FAYDARK_PC
+extern bool hostOn();
+extern bool hostHasTime(int of, int thousandths);       // port/platform/host.cpp
+#endif
 // The frame has used up its time (H-blank counter of the engine), unless somebody waits for the buffer.
 static inline int outOfTime()
 {
     if (textureUncompBufferLocked || clearing)
         return 0;
+#ifdef FAYDARK_PC
+    if (hostOn())               // the same time as in rowTimeIsUp: with two clocks it went round without unpacking anything
+        return !hostHasTime(1, 3);
+#endif
     int full = 18780;
     unsigned limit;
     if (engineFullFrameMode)
@@ -943,10 +951,6 @@ struct ShortCode {
 #define SHORT_CODES ((ShortCode *)DEVICE(0x70003800))
 
 // The same with 1126 lines (of the H-blank counter) less: what a row of blocks can take.
-#ifdef FAYDARK_PC
-extern bool hostOn();
-extern bool hostHasTime(int of, int thousandths);       // port/platform/host.cpp
-#endif
 static inline int rowTimeIsUp()
 {
 #ifdef FAYDARK_PC

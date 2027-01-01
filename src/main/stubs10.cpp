@@ -81,8 +81,16 @@ void msgShopSell(int a, int b, char c, int d, int e, int f, int g)
     netSendMessage(shopMsgHandle, buf, 13);
 }
 
+#ifdef FAYDARK_PC
+extern bool hostOn();       // port/platform/host.cpp
+#endif
+
 void engineSetVideoMode(bool b)
 {
+#ifdef FAYDARK_PC
+    if (b && hostOn())          // 30 pictures a second, which the PS2 needed for a while after loading
+        return;
+#endif
     if (!engineDisable30fps && compositeAlpha >= 0x80 && fullFrameMode != b) {
         engineFullFrameMode = b;
         fullFrameMode = b;
