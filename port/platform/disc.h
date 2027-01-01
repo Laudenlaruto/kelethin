@@ -10,6 +10,7 @@ const int SECTOR = 2048;
 
 // Opens the image (sectors of 2048 bytes, one or two layers). False: `problem` says why.
 bool open(const char *image);
+extern int (*opener)(const char *image);      // gives the file; Android's have names that only its own functions know
 extern std::string problem;
 
 struct File {

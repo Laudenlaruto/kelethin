@@ -60,6 +60,10 @@ DONE(scePadPortOpen)
 DONE(scePadPortClose)
 DONE(sceMtapInit)
 DONE(sceMtapPortOpen)
+#ifdef __ANDROID__          // its library has one with other numbers
+#include <malloc.h>
+#define mallinfo ps2_mallinfo
+#endif
 struct Mallinfo { int n[10]; };
 Mallinfo mallinfo() { return {}; }
 int LoadExecPS2(const char *, int, char **) { exit(0); }        // starts another program: the online part

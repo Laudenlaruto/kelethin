@@ -37,6 +37,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <csetjmp>
@@ -143,7 +144,7 @@ void pictureSize(int w, int h)
 }
 
 std::string chosen;
-bool asked = false;
+std::atomic<bool> asked = false;              // the dialog may answer from another thread
 void picked(void *, const char *const *files, int)
 {
     if (files && files[0])
@@ -170,7 +171,7 @@ void events()
                 const bool command = e.key.mod & SDL_KMOD_GUI;          // the Mac's own ways, beside those of other machines
                 if (!command && !(e.key.key >= SDLK_F1 && e.key.key <= SDLK_F12))
                     keysAreUsed();
-                if (e.key.key == SDLK_F1 || (command && e.key.key == SDLK_COMMA))
+                if (e.key.key == SDLK_F1 || e.key.key == SDLK_AC_BACK || (command && e.key.key == SDLK_COMMA))
                     menuKey = true;
                 if (e.key.key == SDLK_F2 || (command && e.key.key == SDLK_E))
                     editorKey = true;
@@ -241,6 +242,9 @@ void showLater()
 // How many pictures are shown for each of the game's
 int picturesEach()
 {
+#ifdef __ANDROID__
+    return 1;           // shortcut: the others come from a second thread (showLater), where Android may take the window away at any moment; worth a change when a phone has time left
+#endif
     float most = float(rate ? rate : chosenSettings.rate);
     if (most < 1 && window) {
         const SDL_DisplayMode *m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
@@ -361,7 +365,12 @@ MenuWish menuTurn()
 // Looks at an image of a disc and says what it is
 void lookAt(const std::string &image)
 {
-    about.disc = image.substr(image.find_last_of("/\\") + 1), about.good = false;
+    std::string name = image;
+#ifdef __ANDROID__
+    for (size_t i = 0; (i = name.find('%', i)) != std::string::npos && i + 2 < name.size(); i++)     // "content://.../raw%3A%2Fstorage%2FChampions.iso"
+        name.replace(i, 3, 1, char(strtol(name.substr(i + 1, 2).c_str(), nullptr, 16)));
+#endif
+    about.disc = name.substr(name.find_last_of("/\\:") + 1), about.good = false;
     if (image.empty())
         about.says = "Choose the image of your own disc (.iso), or drag the file onto this window. The American version is needed.";
     else if (!disc::open(image.c_str()))
@@ -484,6 +493,10 @@ void volume()
     for (std::string &a : all)
         list.push_back(a.data());
     list.push_back(nullptr);
+#ifdef __ANDROID__
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Another disc", "Open the game again to play with this disc.", window);        // an app cannot start itself anew
+    leave(0);
+#endif
     char self[4096] = "";
 #ifdef __APPLE__
     uint32_t size = sizeof self;
@@ -508,6 +521,10 @@ void volume()
 void remember()
 {
     std::error_code bad;
+    if (image.rfind("content://", 0) == 0) {            // Android's name for a file that the player chose
+        std::ofstream(remembered) << image << "\n";
+        return;
+    }
     const std::filesystem::path whole = std::filesystem::absolute(image, bad);      // the program may be started from somewhere else the next time
     std::ofstream(remembered) << (bad ? image : whole.string()) << "\n";
 }
@@ -588,6 +605,10 @@ void titleTurn()
         break;
     }
     case MenuWish::FOLDER: {
+#ifdef __ANDROID__
+        complain("With a cable to a computer: Android/data/faydark.champions/files/memory card");      // no app may show another's folder
+        break;
+#endif
         std::string url = "file://";
         for (char c : std::filesystem::absolute(cards).string())
             url += c == ' ' ? std::string("%20") : std::string(1, c);
@@ -939,7 +960,34 @@ void SDLCALL sound(void *, SDL_AudioStream *to, int more, int)
     }
 }
 
+#ifdef __ANDROID__
+// Where a computer can reach them by cable: the saved games, the player's own textures, the log
+std::string settings() { const char *p = SDL_GetAndroidExternalStoragePath(); return std::string(p ? p : SDL_GetAndroidInternalStoragePath()) + "/"; }
+
+int openAndroid(const char *name)
+{
+    if (strncmp(name, "content://", 10))
+        return open(name, O_RDONLY);
+    SDL_IOStream *s = SDL_IOFromFile(name, "rb");
+    if (!s)
+        return note("%s", SDL_GetError()), -1;
+    const SDL_PropertiesID p = SDL_GetIOProperties(s);
+    FILE *f = (FILE *)SDL_GetPointerProperty(p, SDL_PROP_IOSTREAM_STDIO_FILE_POINTER, nullptr);
+    const int file = f ? fileno(f) : int(SDL_GetNumberProperty(p, SDL_PROP_IOSTREAM_FILE_DESCRIPTOR_NUMBER, -1)), mine = file < 0 ? -1 : dup(file);
+    SDL_CloseIO(s);
+    return mine;
+}
+
+// Android ends programs in the background without a word. That is no crash of the level behind the start screen.
+bool SDLCALL goesAway(void *, SDL_Event *e)
+{
+    if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND && !ownFolder.empty())
+        remove((ownFolder + "trying.txt").c_str());
+    return true;
+}
+#else
 std::string settings() { char *p = SDL_GetPrefPath("", "Champions of Norrath"); std::string s = p ? p : "./"; SDL_free(p); return s; }
+#endif
 
 
 }  // namespace
@@ -1018,6 +1066,13 @@ int main(int argc, char **argv)
         for (; given <= i && given < argc; given++)
             arguments.push_back(argv[given]);
     }
+#ifdef __ANDROID__
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");        // it opens the menu, and does not end the game
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    SDL_AddEventWatch(goesAway, nullptr);
+    disc::opener = openAndroid;
+    full = true;
+#endif
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");          // whether the window is in front is not always known rightly
     if (!SDL_Init(SDL_INIT_VIDEO | (hidden && !pretends() ? 0 : SDL_INIT_GAMEPAD) | SDL_INIT_AUDIO))
         return fprintf(stderr, "SDL: %s\n", SDL_GetError()), 1;
@@ -1034,6 +1089,10 @@ int main(int argc, char **argv)
     noted = fopen((ownFolder + "log.txt").c_str(), "w");
     if (noted && !hidden && !isatty(2))         // started without a terminal: where a crash happened goes there, too
         dup2(fileno(noted), 2);
+#ifdef __ANDROID__
+    if (noted && argc > 1)                      // a test
+        dup2(fileno(noted), 1);
+#endif
     if (full)
         chosenSettings.screen = 1;
     else

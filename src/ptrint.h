@@ -24,6 +24,8 @@ typedef unsigned int uptrint;
 // The address of a text as an argument of usprintf, where all of them are floats
 #define TEXT_ARGUMENT(p) (ptrint)p
 
+#define VA_LIST_PASSED(p) p                 // a va_list for a parameter that is a pointer
+
 #define LESSER(a, b) ((a) <? (b))
 #define GREATER(a, b) ((a) >? (b))
 #define TO_LESSER(a, b) ((a) <?= (b))       // a = LESSER(a, b)
@@ -64,8 +66,13 @@ const void *textOfArgument(float number);
 // The arguments of a function with `...`, handed on as an address
 #if defined(__x86_64__) && !defined(_WIN32)
 #define VA_LIST_OF(p) (*(va_list *)(p))
+#define VA_LIST_PASSED(p) p
+#elif defined(__aarch64__) && !defined(__APPLE__)       // a structure
+#define VA_LIST_OF(p) (*(va_list *)(p))
+#define VA_LIST_PASSED(p) &(p)
 #else
 #define VA_LIST_OF(p) (*(va_list *)&(p))
+#define VA_LIST_PASSED(p) p
 #endif
 
 #define LESSER(a, b) __extension__({ __typeof__((a) + (b)) x_ = (a), y_ = (b); x_ < y_ ? x_ : y_; })

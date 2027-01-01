@@ -76,7 +76,7 @@ void animAddTransitionTo(AnimationState *a, AnimationHeader *h, float t, int mod
 void hudAddHelpMessage(int p, unsigned short *title, unsigned short *body);
 int playerGetPotionsLeft(int p, int which);
 void playerRecomputeWeight(int p);
-int scriptGetGameState(char *name);
+char scriptGetGameState(char *name);
 void scriptSetGameState(char *name, int value);
 
 

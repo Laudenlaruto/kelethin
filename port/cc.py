@@ -320,6 +320,8 @@ def compile(command: list, cwd=None):
     if p.returncode:
         return p.returncode, p.stderr
     first = p.stdout
+    # Arrays in a function begin at a multiple of 16, as with the old compiler: what the game saves into one it reads back from another, at addresses that it rounds up to multiples of 8
+    first = re.sub(r"( = alloca \[\d+ x [^\n]*?\], align )[1248]\b", r"\g<1>16", first)
     if not re.search(r"/libm/|/libc/", source):         # the C library was made without -ffast-math
         first = arranged(first, (lambda s: sys.stderr.write(f"{source}: {s}\n")) if os.environ.get("ARRANGED") else None)
     missing = [f"declare {k} @llvm.experimental.constrained.{o}.f{b}({k}, {k}, metadata, metadata)" for k, b in (("float", 32), ("double", 64)) for o in SIGN if f"constrained.{o}.f{b}(" in first

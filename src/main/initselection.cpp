@@ -37,7 +37,7 @@ extern "C" int sprintf(char *, const char *, ...);
 GameObject *objectFindObject(char *name);
 void objectRemoveFromGrid(GameObject *obj);
 void objectAddToRunList(GameObject *obj);
-int scriptGetGameState(char *name);
+char scriptGetGameState(char *name);
 void *lumpFindResource(char *lump, char *name);
 void changeHairStyle(int who, int d);
 void changeHairColor(int who, int d);

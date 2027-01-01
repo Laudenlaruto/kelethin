@@ -22,7 +22,7 @@ int worldPerturbWater(struct _worldHeader *w, Point3 at, float radius, float str
 int worldCheckForWater(struct _worldHeader *w, Point3 pos, float radius, float *height);
 void fxWaterSplash(Point3 at, float scale);
 short lerpShortRot(short a, short b, float t, float f1, float f2);
-int netGetCameraYaw(int player);
+short netGetCameraYaw(int player);
 float gameDifficultyScale();
 Point3 playerV;                 // the velocity of the last move, in units a second
 

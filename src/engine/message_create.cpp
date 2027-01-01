@@ -9,7 +9,7 @@ void *memcpy(void *to, const void *from, __SIZE_TYPE__ size);
 void *vlist_peek_head(vlist_t *list);
 void *vlist_get_next(vlist_t *list, void *item);
 unsigned int endpoint_get_time(endpoint_t *endpoint);
-int message_get_type(const message_t *message);
+unsigned char message_get_type(const message_t *message);
 unsigned short message_get_seqnum(const message_t *message);
 void *message_get_data(message_t *message);
 void buffer_append_uns8(buffer_t *buffer, unsigned char value);

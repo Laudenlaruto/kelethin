@@ -325,7 +325,14 @@ std::unique_ptr<Gpu> Gpu::open(SDL_Window *window, int width, int height, std::s
             *problem = std::string(what) + ": " + SDL_GetError();
         return nullptr;
     };
-    i.device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_SPIRV, getenv("GPU_DEBUG") != nullptr, nullptr);
+    // what a phone's may not have, and nothing here needs
+    const SDL_PropertiesID p = SDL_CreateProperties();
+    SDL_SetBooleanProperty(p, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true), SDL_SetBooleanProperty(p, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+    SDL_SetBooleanProperty(p, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, getenv("GPU_DEBUG") != nullptr);
+    for (const char *f : {SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN})
+        SDL_SetBooleanProperty(p, f, false);
+    i.device = SDL_CreateGPUDeviceWithProperties(p);
+    SDL_DestroyProperties(p);
     if (!i.device)
         return failed("no graphics device");
     if (window && !SDL_ClaimWindowForGPUDevice(i.device, window))
@@ -413,6 +420,7 @@ std::unique_ptr<Gpu> Gpu::open(SDL_Window *window, int width, int height, std::s
         target.blend_state.dst_color_blendfactor = target.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
         SDL_GPUGraphicsPipelineCreateInfo info = {};
         info.vertex_shader = sv, info.fragment_shader = sf;
+        info.rasterizer_state.enable_depth_clip = true;
         info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP;
         info.target_info.color_target_descriptions = &target;
         info.target_info.num_color_targets = 1;

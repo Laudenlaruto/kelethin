@@ -19,7 +19,7 @@ void engineSetScreenColor(int r, int g, int b, int a);
 void gameSetCameraShake(float amount, bool quiet);
 void soundStopSound(int id);
 void soundFadeStream(int stream);
-int P_StartTrail(int kind, int width, float seconds, int flags, int r, int g, int b, int a);
+short P_StartTrail(int kind, int width, float seconds, int flags, int r, int g, int b, int a);
 void P_RevolveTrail(int id, Point3 center, Point3 axis, Point3 a, Point3 b, int steps);
 void P_DeleteTrail(int id);
 void MC_SaveCheckPoint(int a, int b, int c);

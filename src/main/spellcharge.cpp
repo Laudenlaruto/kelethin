@@ -8,7 +8,7 @@
 
 void blockFree(void *p);
 void P_DeleteTrail(int id);
-int P_StartTrail(int a, int b, float c, int d, int e, int f, int g, int h);
+short P_StartTrail(int a, int b, float c, int d, int e, int f, int g, int h);
 void P_ExtendTrail(int id, Point3 p);
 void *lumpFindResource(char *lump, char *name);
 int soundPlaySequence(AnimationHeader *h, class GameObject *c, float volume);

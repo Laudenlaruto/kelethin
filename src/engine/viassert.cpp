@@ -1,4 +1,5 @@
 // srs/VIAssert: what a failed assertion of the engine does.
+#include "../ptrint.h"
 #include "impure.h"
 
 #include <stdarg.h>
@@ -28,7 +29,7 @@ void _VIAssertf(int right, const char *format, ...)
     if (right)
         return;
     va_start(arguments, format);
-    VIString::vsnprintf(text, sizeof(text), format, arguments);
+    VIString::vsnprintf(text, sizeof(text), format, VA_LIST_PASSED(arguments));
     _VIAssert(text, __VIAssertf_file, __VIAssertf_line);
 }
 
@@ -37,7 +38,7 @@ void _VIAlert(const char *format, ...)
     char text[4096];
     va_list arguments;
     va_start(arguments, format);
-    VIString::vsnprintf(text, sizeof(text), format, arguments);
+    VIString::vsnprintf(text, sizeof(text), format, VA_LIST_PASSED(arguments));
     _VIAssert(text, __VIAssertf_file, __VIAssertf_line);
 }
 

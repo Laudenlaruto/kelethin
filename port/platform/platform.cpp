@@ -1,7 +1,12 @@
 // The base of the port: the game's memory, and the PS2's small library functions.
 #include "platform.h"
 
+#ifdef __ANDROID__
+#include <dlfcn.h>
+#include <unwind.h>
+#else
 #include <execinfo.h>
+#endif
 #include <signal.h>
 #include <unistd.h>
 
@@ -11,6 +16,30 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+
+#ifdef __ANDROID__
+// Android has these from version 13 on
+static int backtrace(void **frames, int most)
+{
+    struct List { void **at, **end; } list{frames, frames + most};
+    _Unwind_Backtrace([](_Unwind_Context *c, void *p) {
+        List &l = *(List *)p;
+        if (l.at == l.end)
+            return _URC_END_OF_STACK;
+        *l.at++ = (void *)_Unwind_GetIP(c);
+        return _URC_NO_REASON;
+    }, &list);
+    return int(list.at - frames);
+}
+static void backtrace_symbols_fd(void *const *frames, int n, int file)
+{
+    for (int i = 0; i < n; i++) {
+        Dl_info d{};
+        dladdr(frames[i], &d);                  // the library and the place in it, for llvm-addr2line; the names stay out of the app
+        dprintf(file, "%-3d %s %#lx %s\n", i, d.dli_fname ? d.dli_fname : "?", (unsigned long)((char *)frames[i] - (char *)d.dli_fbase), d.dli_sname ? d.dli_sname : "");
+    }
+}
+#endif
 
 // The game's 4-byte pointers (FILE_POINTER in src/ptrint.h) count from here. Everything the game points to is part of the program: its variables, the data from
 // the executable, its heap. So the start of the program serves: nothing points to the header there, and 0 means "no pointer". (Not a place before it: Apple's
@@ -34,24 +63,39 @@ extern "C" void missingFunction(const char *name)
 
 // The PS2 has memory at address 0, and nothing but zeros there. The original reads from it now and then, through a pointer that is 0 because something was not found, and goes on. Here such a
 // read is an error; this finishes it as the PS2 does, with zeros, and says once where it was, so that the place can be put right. Writes there are lost.
-#if defined(__APPLE__) && defined(__arm64__)
+#if defined(__aarch64__)
+#ifdef __APPLE__
+static uint64_t &programCounter(ucontext_t *c) { return c->uc_mcontext->__ss.__pc; }
+static uint64_t &stackPointer(ucontext_t *c) { return c->uc_mcontext->__ss.__sp; }
+static uint64_t &number(ucontext_t *c, uint32_t n) { auto &s = c->uc_mcontext->__ss; return n < 29 ? s.__x[n] : n == 29 ? s.__fp : s.__lr; }
+static void *vectorAt(ucontext_t *c, uint32_t n) { return &c->uc_mcontext->__ns.__v[n]; }
+#else
+typedef __typeof__(((ucontext_t *)0)->uc_mcontext.pc) Register;
+static Register &programCounter(ucontext_t *c) { return c->uc_mcontext.pc; }
+static Register &stackPointer(ucontext_t *c) { return c->uc_mcontext.sp; }
+static Register &number(ucontext_t *c, uint32_t n) { return c->uc_mcontext.regs[n]; }
+static void *vectorAt(ucontext_t *c, uint32_t n)
+{
+    auto *h = (_aarch64_ctx *)c->uc_mcontext.__reserved;
+    while (h->magic != FPSIMD_MAGIC)            // it is always there
+        h = (_aarch64_ctx *)((char *)h + h->size);
+    return &((fpsimd_context *)h)->vregs[n];
+}
+#endif
 static bool readZero(siginfo_t *info, ucontext_t *context)
 {
-    if ((uintptr_t)info->si_addr >= 0x10000 || ((uintptr_t)context->uc_mcontext->__ss.__pc & 3))
+    if ((uintptr_t)info->si_addr >= 0x10000 || (programCounter(context) & 3))
         return false;
-    auto &s = context->uc_mcontext->__ss;
-    const uint32_t op = *(const uint32_t *)s.__pc;
+    auto &pc = programCounter(context);
+    const uint32_t op = *(const uint32_t *)pc;
     auto whole = [&](uint32_t n, uint64_t v) {
-        if (n < 29) s.__x[n] = v;
-        else if (n == 29) s.__fp = v;
-        else if (n == 30) s.__lr = v;
+        if (n < 31) number(context, n) = v;
     };
     auto base = [&](int64_t by) {
         const uint32_t n = op >> 5 & 31;
-        if (n < 29) s.__x[n] += uint64_t(by);
-        else if (n == 31) s.__sp += uint64_t(by);
+        (n < 31 ? number(context, n) : stackPointer(context)) += uint64_t(by);
     };
-    auto vector = [&](uint32_t n) { memset(&context->uc_mcontext->__ns.__v[n], 0, 16); };
+    auto vector = [&](uint32_t n) { memset(vectorAt(context, n), 0, 16); };
     const bool floats = op >> 26 & 1;
     if ((op >> 27 & 7) == 7) {                          // one register
         const uint32_t kind = op >> 22 & 3;
@@ -76,14 +120,14 @@ static bool readZero(siginfo_t *info, ucontext_t *context)
     static int n = 0;
     bool known = n == 64;
     for (int i = 0; i < n; i++)
-        known |= told[i] == s.__pc;
+        known |= told[i] == pc;
     if (!known) {
-        told[n++] = s.__pc;
-        void *place[2] = {(void *)s.__pc, (void *)s.__lr};
+        told[n++] = pc;
+        void *place[2] = {(void *)pc, (void *)number(context, 30)};
         dprintf(2, "through a null pointer (address %p):\n", info->si_addr);
         backtrace_symbols_fd(place, 2, 2);
     }
-    s.__pc += 4;
+    pc += 4;
     return true;
 }
 #endif
@@ -237,18 +281,22 @@ static void crashed(int signal, siginfo_t *info, void *context)
 #else
 static void crashed(int signal, siginfo_t *info, void *context)
 {
-#if defined(__APPLE__) && defined(__arm64__)
+#if defined(__aarch64__)
     if ((signal == SIGSEGV || signal == SIGBUS) && readZero(info, (ucontext_t *)context))
         return;
 #endif
     void *frames[41];
     int n = 1 + backtrace(frames + 1, 40);
     frames[0] = nullptr;
-#if defined(__APPLE__) && defined(__arm64__)
-    frames[0] = (void *)((ucontext_t *)context)->uc_mcontext->__ss.__pc;            // the very instruction; the list below it starts with where it returns to
+#if defined(__aarch64__)
+    frames[0] = (void *)programCounter((ucontext_t *)context);            // the very instruction; the list below it starts with where it returns to
 #endif
     dprintf(2, "crashed: signal %d (%s) at address %p\n", signal, strsignal(signal), info->si_addr);
     backtrace_symbols_fd(frames, n, 2);
+#ifdef __ANDROID__
+    ::signal(signal, SIG_DFL);                  // the instruction runs once more, and Android writes its own report
+    return;
+#endif
     _exit(128 + signal);
 }
 #endif
@@ -258,6 +306,9 @@ __attribute__((constructor)) static void watch()
     struct sigaction a {};
     a.sa_sigaction = crashed;
     a.sa_flags = SA_SIGINFO;
+#ifdef __ANDROID__
+    a.sa_flags |= SA_ONSTACK;                   // every thread has such a stack there
+#endif
 #if defined(__linux__) && defined(__x86_64__)
     a.sa_flags |= SA_ONSTACK;
     ownStack();
@@ -280,7 +331,8 @@ extern "C" int scePrintf(const char *format, ...)
 // The kinds of the characters, for the PS2's isupper() and the like: 1 capital, 2 small letter, 4 digit, 8 space, 16 punctuation, 32 control, 64 hexadecimal, 128 blank.
 // The entry for a character stands one behind its number (the first is for -1).
 #define EIGHT(x) x, x, x, x, x, x, x, x
-extern "C" const char _ctype_[257] = {
+extern "C" const char kinds[257] __asm__(PREFIX "_ctype_");        // (Android has something else of that name)
+extern "C" const char kinds[257] = {
     0,
     EIGHT(32), 32, 40, 40, 40, 40, 40, 32, 32, EIGHT(32), EIGHT(32),
     char(136), 16, 16, 16, 16, 16, 16, 16, EIGHT(16), EIGHT(4), 4, 4, 16, 16, 16, 16, 16, 16,

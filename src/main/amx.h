@@ -11,7 +11,12 @@
 #define FUNCTION_NUMBER(f) ((ptrint)(f))
 #define NUMBER_FUNCTION(F, n) ((F *)(n))
 #else
-extern "C" int amx_Exec(struct __amx *amx, int *result, int index, int count, __builtin_va_list params);
+extern "C" int amx_Exec(struct __amx *amx, int *result, int index, int count,
+#if defined(__aarch64__) && !defined(__APPLE__)
+                        void *params);      // a va_list is a structure here, and callers without one give 0
+#else
+                        __builtin_va_list params);
+#endif
 template <class F> inline int FUNCTION_NUMBER(F *f) { return f ? (int)((char *)f - (char *)amx_Exec) : 0; }
 template <class F> struct FileFunction {
     int at;

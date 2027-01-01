@@ -9,7 +9,7 @@
 #include "list.h"
 #include "vec.h"
 
-int getClosestLivingPlayer(Point3 at, float range);
+char getClosestLivingPlayer(Point3 at, float range);
 void addEffect(int kind, Point3 at);
 extern ParticleDef SnakeParticle;
 extern float worldDifficulty;

@@ -7,6 +7,7 @@ Compiles what changed (build/port/obj), puts the game into a library, and links 
 yet gets a stand-in that stops the program and says so; build/port/NAME.missing lists them. Data that is missing is an error: a stand-in would be read."""
 import fcntl
 import os
+import platform
 import re
 import shlex
 import subprocess
@@ -19,12 +20,17 @@ import cc  # noqa: E402
 import check  # noqa: E402
 
 ROOT = check.ROOT
-MAC = sys.platform == "darwin"           # else Linux: clang and the GNU linker
+ANDROID = "ANDROID" in os.environ        # for a phone: ANDROID=1, with Google's compiler (NDK) and SDL's package for Android in build/android (docs/android.md)
+MAC = sys.platform == "darwin" and not ANDROID      # else Linux: clang and the GNU linker
+TOOLS = str(next((ROOT / "build/android/sdk/ndk").glob("*/toolchains/llvm/prebuilt/*/bin"), "")) + "/" if ANDROID else ""
+CC, CXX = (TOOLS + "aarch64-linux-android29-" + x if ANDROID else x for x in ("clang", "clang++"))           # 29: Android 10
+NM, AR = (TOOLS + "llvm-" + x if ANDROID else x for x in ("nm", "ar"))
+ARM = ANDROID or platform.machine() in ("arm64", "aarch64")
 SYSTEM = ["-mmacosx-version-min=27.0"] if MAC else []       # the oldest that the program runs on, as port/app/bundle.sh says it
 CHECKED = "SANITIZE" in os.environ       # with checks of every access to memory, in a folder of its own: SANITIZE=address
-OUT = ROOT / "build" / ("port-" + os.environ["SANITIZE"] if CHECKED else "port")
+OUT = ROOT / "build" / ("port" + ("-android" if ANDROID else "") + ("-" + os.environ["SANITIZE"] if CHECKED else ""))
 GAME = ["-DFAYDARK_PC", "-O1", "-g", "-fno-builtin", "-ffp-contract=off", "-fno-strict-aliasing", "-fwritable-strings", "-fwrapv", "-Wno-everything"]
-PARTS = SYSTEM if MAC else ["-ffunction-sections", "-fdata-sections"]           # so that the linker can leave out what nothing uses, as the Mac's does by itself
+PARTS = SYSTEM if MAC else [*(["-fPIC", "-fsigned-char"] if ANDROID else []), "-ffunction-sections", "-fdata-sections"]           # so that the linker can leave out what nothing uses, as the Mac's does by itself
 # On Linux the compiler writes only one of a constructor's two names where both would be the same; files that see the class another way ask for the other.
 OLD = ["-std=gnu++98"] if MAC else ["-std=gnu++98", "-Xclang", "-mno-constructor-aliases"]
 # marks and data of the PS2's program that only code for its hardware reads
@@ -97,14 +103,16 @@ def link_mac(name, first, mine, library, stubs, last, libraries):
 
 
 def link_linux(name, first, mine, library, stubs, last, libraries):
-    """Links with the GNU linker; the names that have a stand-in. Names have no underscore in front here, so one that the code gives with asm("x") is the same as x.
+    """Links with the GNU linker, or Android's; the names that have a stand-in. Names have no underscore in front here, so one that the code gives with asm("x") is the same as x.
 
     A first try says which files of the library the program takes. The GNU linker puts them in the order in which it found them, the Mac's in that of the library, and the order decides when
     which constructor runs, and which of two equal functions counts. So they are then given to it one by one, in the library's order, between first.cpp and last.cpp.
     The names of the game and the port stay inside (hidden.map): the game has a time() and an fcntl() of its own, which the system's libraries would take for theirs."""
     hidden = OUT / "hidden.map"
-    hidden.write_text("{ local: *; };\n")
+    shared = name.endswith(".so")            # an app on Android is a library that SDL's Java code loads
+    hidden.write_text("{ global: SDL_main; local: *; };\n" if shared else "{ local: *; };\n")
     options = ["-lz", *libraries, "-o", str(OUT / name), "-Wl,--no-demangle", "-Wl,--gc-sections", "-Wl,-z,muldefs", "-Wl,--wrap=memcpy",
+               *(["-static-libstdc++", "-Wl,--no-undefined", "-Wl,--error-limit=0", "-Wl,-soname," + name] if ANDROID else []),
                *(["-fsanitize=" + os.environ["SANITIZE"]] if CHECKED else [f"-Wl,--version-script={hidden}"])]           # the checks have to be seen by the libraries
     (OUT / name).unlink(missing_ok=True)
 
@@ -112,8 +120,8 @@ def link_linux(name, first, mine, library, stubs, last, libraries):
         """what is missing, and what the linker said"""
         response = OUT / (name + ".link")
         response.write_text("\n".join(shlex.quote(x) for x in [first, *mine, *files, str(stubs), last, *options, *more]))
-        r = subprocess.run(["clang++", "-pie", "@" + str(response)], capture_output=True, text=True, errors="replace", env={**os.environ, "LC_ALL": "C"})
-        missing = sorted(set(re.findall(r"undefined references? to `([^']+)'", r.stderr)))
+        r = subprocess.run([CXX, "-shared" if shared else "-pie", "@" + str(response)], capture_output=True, text=True, errors="replace", env={**os.environ, "LC_ALL": "C"})
+        missing = sorted(set(re.findall(r"undefined (?:references? to `|symbol: )([^'\n]+)", r.stderr)))
         if r.returncode and not missing:
             sys.exit(r.stderr[-3000:])
         return missing, r.stdout
@@ -122,7 +130,7 @@ def link_linux(name, first, mine, library, stubs, last, libraries):
     names, said = run([str(library)], quick, "-Wl,-t,-t")
     if any(n.startswith("_") for n in names):
         # a name written for the Mac, with the underscore that its compiler puts in front
-        there = {x.split()[-1] for x in subprocess.run(["nm", "-g", "--defined-only", str(library), *mine], capture_output=True, text=True).stdout.splitlines() if len(x.split()) == 3}
+        there = {x.split()[-1] for x in subprocess.run([NM, "-g", "--defined-only", str(library), *mine], capture_output=True, text=True).stdout.splitlines() if len(x.split()) == 3}
         if same := [n for n in names if n.startswith("_") and n[1:] in there]:
             options += [f"-Wl,-u,{n[1:]},--defsym={n}={n[1:]}" for n in same]
             names, said = run([str(library)], quick, "-Wl,-t,-t")
@@ -137,8 +145,9 @@ def link_linux(name, first, mine, library, stubs, last, libraries):
         data = [n for n, p in zip(names, plain) if (("(" not in p) if n.startswith("_Z") else n not in functions)]
         if data:
             sys.exit("variables without a home: " + " ".join(data))
-        stubs.write_text("    .text\n" + "".join(f'    .globl "{n}"\n    .type "{n}", @function\n    .p2align 4\n"{n}":\n    leaq .Lname{i}(%rip), %rdi\n    jmp missingFunction\n' for i, n in enumerate(names))
-                         + '    .section .rodata.str1.1, "aMS", @progbits, 1\n' + "".join(f'.Lname{i}: .asciz "{p}"\n' for i, p in enumerate(plain[:len(names)])) + '    .section .note.GNU-stack, "", @progbits\n')
+        call = "adrp x0, {0}\n    add x0, x0, :lo12:{0}\n    b missingFunction" if ARM else "leaq {0}(%rip), %rdi\n    jmp missingFunction"
+        stubs.write_text("    .text\n" + "".join(f'    .globl "{n}"\n    .type "{n}", %function\n    .p2align 4\n"{n}":\n    {call.format(f".Lname{i}")}\n' for i, n in enumerate(names))
+                         + '    .section .rodata.str1.1, "aMS", %progbits, 1\n' + "".join(f'.Lname{i}: .asciz "{p}"\n' for i, p in enumerate(plain[:len(names)])) + '    .section .note.GNU-stack, "", %progbits\n')
 
     stand_in(names)
     # File by file the linker may meet names that it did not miss in the library. Without the notes for the debugger it says which ones the program itself wants: they get a stand-in, too
@@ -194,13 +203,17 @@ def main():
     # and what else of the C library gives another result here: other random numbers, another order of equals, numbers in texts (platform/library.cpp)
     plain += [f"-D{n}=ps2_{n}" for n in ("rand", "srand", "qsort", "strtod", "atof", "sscanf", "sprintf", "snprintf", "vsprintf")]
     math.append(f"{N9}/libc/stdlib/qsort.c")
-    jobs = [(f, ["clang", *MATH, f"-I{os.path.dirname(os.path.dirname(f))}/common", *renamed, "-Dqsort=ps2_qsort"]) for f in math]
-    jobs += [(f, [*(["clang++", *OLD] if f.endswith(".cpp") else ["clang", "-std=gnu89"]), *GAME, *plain, *check.flags(f), "-I" + os.path.dirname(f)]) for f in game]
+    jobs = [(f, [CC, *MATH, f"-I{os.path.dirname(os.path.dirname(f))}/common", *renamed, "-Dqsort=ps2_qsort"]) for f in math]
+    jobs += [(f, [*([CXX, *OLD] if f.endswith(".cpp") else [CC, "-std=gnu89"]), *GAME, *plain, *check.flags(f), "-I" + os.path.dirname(f)]) for f in game]
     parts = [str(p.relative_to(ROOT)) for d in ("platform", "ee") for p in sorted((ROOT / "port" / d).glob("*.cpp"))] + ["port/data/functions.cpp", *own, "port/platform/constructors/middle.cpp", "port/data/data.cpp", "port/platform/constructors/first.cpp", "port/platform/constructors/last.cpp"]
     # what draws with the graphics card needs SDL 3
-    sdl = [subprocess.run(["pkg-config", x, "sdl3"], capture_output=True, text=True, check=True).stdout.split() for x in ("--cflags", "--libs")] if any("render/gpu" in f for f in own) else ([], [])
+    sdl = ([], [])
+    if any("render/gpu" in f for f in own):
+        aar = ROOT / "build/android/sdl/aar/prefab/modules"
+        sdl = ([f"-I{aar}/SDL3-Headers/include"], [f"{aar}/SDL3-shared/libs/android.arm64-v8a/libSDL3.so", "-llog", "-landroid"]) if ANDROID else [
+            subprocess.run(["pkg-config", x, "sdl3"], capture_output=True, text=True, check=True).stdout.split() for x in ("--cflags", "--libs")]
     # a test's own files that see the game's headers end in _game.cpp and are compiled like the game
-    jobs += [(f, ["clang++", *OLD, *GAME, *plain, "-I."]) if f.endswith("_game.cpp") else (f, ["clang++", "-std=c++20", "-O2", "-g", "-Wall", "-fwrapv", "-I.", *sdl[0]]) for f in parts]
+    jobs += [(f, [CXX, *OLD, *GAME, *plain, "-I."]) if f.endswith("_game.cpp") else (f, [CXX, "-std=c++20", "-O2", "-g", "-Wall", "-fwrapv", "-I.", *sdl[0]]) for f in parts]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         done = list(pool.map(compile_one, jobs))
     errors = [e for _, _, e in done if e]
@@ -216,7 +229,7 @@ def main():
             subprocess.run(["libtool", "-static", "-o", str(library), "-filelist", str(OUT / "game.list")], capture_output=True, check=True)
         else:
             (OUT / "game.ar").write_text("\n".join(shlex.quote(str(o)) for o in objects[:len(math) + len(game)]))
-            subprocess.run(["ar", "rcs", str(library), "@" + str(OUT / "game.ar")], check=True)
+            subprocess.run([AR, "rcs", str(library), "@" + str(OUT / "game.ar")], check=True)
     stubs = OUT / (name + "_missing.s")
     stubs.write_text("")
     mine = [str(o) for o in objects[len(math) + len(game):]]

@@ -51,6 +51,9 @@ struct sceCdCLOCK {             // the clock of the console; each field as two d
     unsigned char stat, second, minute, hour, pad, day, month, year;
 };
 
+#ifdef __ANDROID__          // its library has one with other numbers
+#define mallinfo ps2_mallinfo
+#endif
 struct mallinfo {
     int arena, ordblks, smblks, hblks, hblkhd, usmblks, fsmblks, uordblks, fordblks, keepcost;
 };

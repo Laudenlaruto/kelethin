@@ -202,7 +202,7 @@ extern "C" int amx_StrLen(int *source, unsigned int *length) { unsigned char *cu
 extern "C" void scePrintf(const char *fmt, ...);
 extern "C" float atan2f(float y, float x);
 
-int scriptGetGameState(char *name);
+char scriptGetGameState(char *name);
 void gameSetCameraShake(float amount, bool flag);
 int netGetLocalPlayerNm(int i);
 void MC_SaveGameBrowser(int player);

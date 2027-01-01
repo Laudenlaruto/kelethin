@@ -12,7 +12,7 @@ float isin(int a);
 void evalHermite3D(float t, Point3 *p0, Point3 *p1, Point3 *m0, Point3 *m1, Point3 *out);
 void modelGetCharAttachmentPos(_modelHeader *m, Point3 at, short heading, AnimationState *anim, int n, Point3 *pos, Point3 *dir, float scale);
 Player *netGetLocalObject(Creature *c);
-int netGetCameraYaw(int player);
+short netGetCameraYaw(int player);
 int netPlayerIsLocal(int player);
 extern char netNetworkMode;
 extern signed char netForceLocalUpdate;

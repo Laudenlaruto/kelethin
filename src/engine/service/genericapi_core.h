@@ -11,14 +11,40 @@
 using namespace std;
 #endif
 
+#ifdef __ANDROID__              // its library knows only the kinds of characters that the standard names
+namespace std {
+template <> struct char_traits<unsigned short> {
+    typedef unsigned short char_type;
+    typedef unsigned int int_type;
+    typedef streamoff off_type;
+    typedef streampos pos_type;
+    typedef mbstate_t state_type;
+    static void assign(char_type &a, const char_type &b) { a = b; }
+    static char_type *assign(char_type *p, size_t n, char_type c) { for (size_t i = 0; i < n; i++) p[i] = c; return p; }
+    static bool eq(char_type a, char_type b) { return a == b; }
+    static bool lt(char_type a, char_type b) { return a < b; }
+    static int compare(const char_type *a, const char_type *b, size_t n) { for (; n; n--, a++, b++) if (*a != *b) return *a < *b ? -1 : 1; return 0; }
+    static size_t length(const char_type *p) { size_t n = 0; while (p[n]) n++; return n; }
+    static const char_type *find(const char_type *p, size_t n, const char_type &c) { for (; n; n--, p++) if (*p == c) return p; return 0; }
+    static char_type *move(char_type *a, const char_type *b, size_t n) { return (char_type *)memmove(a, b, n * sizeof *a); }
+    static char_type *copy(char_type *a, const char_type *b, size_t n) { return move(a, b, n); }
+    static int_type eof() { return 0xFFFFFFFF; }
+    static int_type not_eof(int_type c) { return c == eof() ? 0 : c; }
+    static char_type to_char_type(int_type c) { return c; }
+    static int_type to_int_type(char_type c) { return c; }
+    static bool eq_int_type(int_type a, int_type b) { return a == b; }
+};
+}
+#endif
+
 typedef basic_string<char> String;
 typedef basic_string<unsigned short> WString;
 
 // libstdc++'s own c_str() returns "" as it is, which is no string of 16-bit characters: the game's copy has a cast there (retail: "" in both).
 template <>
 inline const unsigned short* WString::c_str() const
-#if defined(FAYDARK_PC) && defined(__APPLE__)
-    throw()                     // as Apple's library declares it; GNU's does not
+#if defined(FAYDARK_PC) && defined(_LIBCPP_VERSION)
+    throw()                     // as LLVM's library declares it; GNU's does not
 #endif
 {
     if (length() == 0)

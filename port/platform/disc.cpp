@@ -10,6 +10,7 @@
 namespace disc {
 
 std::string problem;
+int (*opener)(const char *) = [](const char *path) { return ::open(path, O_RDONLY); };
 
 namespace {
 
@@ -105,7 +106,7 @@ bool open(const char *path)
     if (image >= 0)
         close(image);
     layers.clear();
-    image = ::open(path, O_RDONLY);
+    image = opener(path);
     if (image < 0) {
         problem = std::string("cannot open ") + path;
         return false;

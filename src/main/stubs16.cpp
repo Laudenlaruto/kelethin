@@ -93,7 +93,7 @@ int queryInventoryItem(char *name, int n);
 void soundStartMusic(char *name, int mode);
 void soundStartDialogStream(int stream, char *name, int mode);
 
-int scriptGetGameState(char *name);
+char scriptGetGameState(char *name);
 unsigned short *textGetString(char *key);
 void hudSetInfoMessage(unsigned short *text, int time, int a, char b);
 

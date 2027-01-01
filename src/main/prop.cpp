@@ -944,7 +944,7 @@ void Gold::msg_collision(GameObject *other)
 
 int playerMaybeGetItem(int player, item::description *d);
 
-int modelGetPrimaryBone(_modelHeader *m, int bits);
+signed char modelGetPrimaryBone(_modelHeader *m, int bits);
 void animGetBoneMatrix(AnimationState *anim, int bone, Matrix34 *out);
 
 // The same, oriented by the primary bone of an animated model turned by the heading.

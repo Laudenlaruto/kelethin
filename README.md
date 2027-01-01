@@ -54,6 +54,7 @@ You must have a computer with an x86-64 processor and a Vulkan driver. We tested
 ## Documentation
 
 - [Build the program](docs/building.md)
+- [Android](docs/android.md): a first version, for tests
 - [Controls](docs/controls.md)
 - [Character editor](docs/character-editor.md): change the level, the skills, the equipment and more
 - [Warp](docs/warp.md): go to each place of the story

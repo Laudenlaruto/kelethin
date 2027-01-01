@@ -9,7 +9,11 @@
 #include <unordered_map>
 #include <utility>
 
+#ifdef __ANDROID__
+Settings chosenSettings = {.lines = 720, .rate = 60, .edges = 0};       // less for a phone to draw
+#else
 Settings chosenSettings;
+#endif
 
 #ifdef __APPLE__
 #define WHOLE_KEY "Command F"
@@ -456,7 +460,12 @@ void drawFirst(float top, const MenuAbout &about)
         disc.resize(dot);
     const bool none = about.disc.empty(), day = !about.lastSaved.empty();
     const std::vector<Fact> facts = {{"Disc", none ? "choose an image of your disc" : disc, true}, {day ? "Last saved" : "Saved games", day ? about.lastSaved : about.saves}, {"Controller", about.controllers}};
-    const std::string wrong = !about.complaint.empty() ? about.complaint : about.good ? "" : none ? "You need your own disc of the American version, as a file (.iso). You can also drag the file onto this window." : about.says;
+#ifdef __ANDROID__
+    const char *const ownDisc = "You need your own disc of the American version, as a file (.iso). Copy it to this device first.";
+#else
+    const char *const ownDisc = "You need your own disc of the American version, as a file (.iso). You can also drag the file onto this window.";
+#endif
+    const std::string wrong = !about.complaint.empty() ? about.complaint : about.good ? "" : none ? ownDisc : about.says;
     const float from = first + float(ENTRIES - 1) * step + more + 20 * u, wide = float(canvas.width) - 2 * x;
     for (float size = px(24, 12.5f);; size *= 0.96f) {
         const Style s = {Face::ITALIC, size * 1.08f, none && about.complaint.empty() ? Ink::PALE : Ink::RED, 0, 0.012f};

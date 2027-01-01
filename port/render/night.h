@@ -142,6 +142,7 @@ struct NightPainter {
                 targets[0].blend_state.src_color_blendfactor = targets[0].blend_state.dst_color_blendfactor = targets[0].blend_state.src_alpha_blendfactor = targets[0].blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
             }
             SDL_GPUGraphicsPipelineCreateInfo info = {};
+            info.rasterizer_state.enable_depth_clip = true;
             info.vertex_shader = k == DOT ? dots : whole, info.fragment_shader = fragments[k];
             info.primitive_type = k == DOT ? SDL_GPU_PRIMITIVETYPE_TRIANGLELIST : SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP;
             info.target_info.color_target_descriptions = targets, info.target_info.num_color_targets = k == FIELDS ? 3 : 1;

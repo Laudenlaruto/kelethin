@@ -220,7 +220,7 @@ void VIString::snprintf(char *dst, int n, const char *fmt, ...)
 {
     va_list args;
     va_start(args, fmt);
-    VI_vsnprintf(dst, n, fmt, args);
+    VI_vsnprintf(dst, n, fmt, VA_LIST_PASSED(args));
     va_end(args);
 }
 
@@ -228,7 +228,7 @@ void VIString::snprintf16(unsigned short *dst, int n, const char *fmt, ...)
 {
     va_list args;
     va_start(args, fmt);
-    vsnprintf16(dst, n, fmt, args);
+    vsnprintf16(dst, n, fmt, VA_LIST_PASSED(args));
     va_end(args);
 }
 
@@ -236,7 +236,7 @@ void VIString::snprintf16(unsigned short *dst, int n, const unsigned short *fmt,
 {
     va_list args;
     va_start(args, fmt);
-    VI_vsnprintf(dst, n, fmt, args);
+    VI_vsnprintf(dst, n, fmt, VA_LIST_PASSED(args));
     va_end(args);
 }
 

@@ -32,7 +32,11 @@ extern "C" int memcmp(const void *a, const void *b, __SIZE_TYPE__ size);
 // (amx_BrowseRelocate puts them there), so each part jumps to the next by itself. Without a script it gives the table of the addresses.
 // The errors: 3 the heap and the stack met, 4 out of an array's bounds, 5 a wrong address, 6 a wrong instruction, 7 no stack left, 8 no heap left, 9 no
 // callback, 11 a division by zero, 20 no such function, 22 not prepared.
+#if defined(__aarch64__) && !defined(__APPLE__)
+extern "C" int amx_Exec(__amx *amx, int *result, int index, int count, void *params)
+#else
 extern "C" int amx_Exec(__amx *amx, int *result, int index, int count, va_list params)
+#endif
 {
     static void *labels[] = {
         &&op_none, &&op_load_pri, &&op_load_alt, &&op_load_s_pri, &&op_load_s_alt, &&op_lref_pri, &&op_lref_alt, &&op_lref_s_pri, &&op_lref_s_alt,
