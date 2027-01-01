@@ -1,4 +1,4 @@
-// The five programs of programs.cpp against the interpreter, with the game's own code and made-up models, pieces of the world and water. The code is read from the player's executable.
+// The six programs of programs.cpp against the interpreter, with the game's own code and made-up models, pieces of the world and water. The code is read from the player's executable.
 //   clang++ -std=c++20 -O2 -Wall -fwrapv -I. port/render/test/programs.cpp port/render/programs.cpp port/graphics/vu1.cpp -o build/port/test_programs && build/port/test_programs [iso/SLUS_205.65] [seed]
 // Every line ends with a sum of what was left in the VU (registers, memory, packets): it has to be the same on all machines. In the last part the memory is full of anything,
 // also of infinity and of what is no number; the interpreter does not know those, so there only the sums count. Of two operands that are no number the processor takes the first, and which one
@@ -262,6 +262,44 @@ static void water(bool wide, const char *name)
     r.print(name, true);
 }
 
+static void particles(bool lines, bool wide, const char *name)
+{
+    Result r;
+    spareFrom = spareTo = 0;
+    vu.top = 0x100;
+    for (int i = 0; i < 400; i++) {
+        begin();
+        const U T = vu.top;
+        view(T, chance(40), wide);                      // in this one x, y and z reach from -w to w
+        if (!wide)
+            for (U q = 0; q < 4; q++) for (int k = 0; k < 3; k++) real(T + q, k, q < 3 ? part(2) : part(1500));
+        wholes(T + 4, 32, 0, 0, 0), real(T + 4, 3, float(from(0, 2000)));
+        static const float fixed[2][4] = {{800, 400, 0x1p61f, 1}, {526336, 526336, 0x1p65f + 0x1p61f, 0}};
+        for (U q = 0; q < 2; q++) for (int k = 0; k < 4; k++) real(T + 5 + q, k, fixed[q][k]);
+        wholes(T + 7, 0x801E, 0x50AB4000, 0x43431, 0), wholes(T + 8, 0x801E, 0x4024C000, 0x4141, 0), wholes(T + 9, 0, 0, 0, 0);
+        for (U k = 0; k < 32; k++) {
+            const U q = T + 10 + k * 4;
+            wholes(q, from(0, 1024), from(0, 1024), 0, 0), real(q, 2, part(0.5f)), real(q, 3, part(3));
+            if (lines) real(q, 0, part(0.5f));
+            wholes(q + 1, from(0, 1024), from(0, 1024), 0, 0), real(q + 1, 3, part(40));
+            for (int c = 0; c < 4; c++) real(q + 2, c, 8388608.0f + float(from(0, 255))), real(q + 3, c, part(8));
+        }
+        setup(0x14);
+        if (lines) setup(0x22);
+        for (int list = 0; list < 6; list++) {
+            const U at = list & 1 ? 0x240 : 0x80;
+            for (U k = 0; k < 30; k++) {
+                const bool none = chance(10);
+                wholes(at + 2 * k, none ? 0 : from(-3000, 3000), none ? 0 : from(-3000, 3000), none ? 0 : from(-3000, 3000), none ? 0 : from(0, 2000));
+                wholes(at + 2 * k + 1, none ? 0 : from(-32768, 32767), none ? 0 : from(-32768, 32767), none ? 0 : from(-32768, 32767), none ? 0 : 4 * from(0, 31));
+            }
+            vu.itop = uint16_t(at), otherHalf();
+            both(r, list & 2 ? 0x17 : 0x18, true);
+        }
+    }
+    r.print(name, true);
+}
+
 // Any bits in memory and registers, often or seldom special ones: no machine calculates otherwise (but see above)
 static void anything(int start, int often, const char *name)
 {
@@ -304,6 +342,8 @@ int main(int argc, char **argv)
     world(0x46, true, 1, "46 numbers of every size");
     world(0x48, true, 1, "48 numbers of every size");
     water(true, "38 numbers of every size");
+    particles(false, false, "18 particleList"), particles(true, false, "18 particleList, lines");
+    particles(false, true, "18 numbers of every size"), particles(true, true, "18 numbers of every size, lines");
     begin(), whole(1019, 3, 1);
     const bool halo = render::program(vu, 0x42) || render::program(vu, 0x44);
     printf("%s  a halo is left to the interpreter\n", halo ? "FAIL" : "pass"), failed += halo;

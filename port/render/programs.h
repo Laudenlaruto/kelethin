@@ -1,5 +1,5 @@
-// The five VU1 programs that draw nearly everything, as code for this machine: meshSkin and refmeshSkin (0x42, 0x44: characters and things), worldMesh and refworldMesh (0x46, 0x48),
-// drawWater (0x38). They leave the same packet in the VU's memory as the
+// The six VU1 programs that draw nearly everything, as code for this machine: meshSkin and refmeshSkin (0x42, 0x44: characters and things), worldMesh and refworldMesh (0x46, 0x48),
+// drawWater (0x38), particleList (0x17, 0x18). They leave the same packet in the VU's memory as the
 // originals, bit for bit; port/graphics/PROGRAMS.md says what they calculate. All others still run in the interpreter (port/graphics/vu1.cpp).
 #pragma once
 #include "../graphics/ps2draw.h"

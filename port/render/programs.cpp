@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 namespace render {
 bool check = false;
@@ -315,12 +316,109 @@ APART bool drawWater(ps2::Vu1 &vu)
     keep(21, f21), keep(22, f22), keep(23, f23), keep(24, f24), keep(25, f25), keep(26, f26), keep(27, f27), keep(28, f28), keep(29, f29), keep(31, f31);
     return true;
 }
+
+// Thirty particles. What the loops of the original calculate, in the same order; in the first one, as there, three are under way: a round reads one, turns the one before and puts down the
+// one before that. So its first and last rounds write leftovers beside the packet, here the same ones.
+inline V withW(V v, float w) { return vsetq_lane_f32(w, v, 3); }
+inline bool outside(V p)
+{
+    const V size = vmaxq_f32(p, vnegq_f32(p)), w = vdupq_n_f32(vgetq_lane_f32(size, 3));
+    const uint32x4_t over = vcgtq_f32(size, w);
+    return vgetq_lane_u32(over, 0) | vgetq_lane_u32(over, 1) | vgetq_lane_u32(over, 2);
+}
+APART void sprites(ps2::Vu1 &vu, const Memory &m)
+{
+    auto f = [&](int i) { return vld1q_f32(vu.vf[i]); };
+    const V m0 = f(1), m1 = f(2), m2 = f(3), m3 = f(4), least = vdupq_n_f32(vu.vf[5][1]), most = vdupq_n_f32(vu.vf[5][2]), corner = f(9);
+    const V scale = vsetq_lane_f32(1, f(6), 3), offset = vsetq_lane_f32(0, f(7), 3);         // (w goes through both as it is)
+    const float now = vu.vf[5][3];
+    V f17 = f(17), f18 = f(18), f19 = f(19), f20 = f(20), f21 = f(21), f22 = f(22), f23 = f(23), f26 = f(26), f27 = f(27), f28 = f(28), f29 = f(29), f30 = f(30), f31 = f(31), sum = vld1q_f32(vu.acc), f24 = f(24);
+    uint32_t from = vu.itop & 1023, to = from + 0x80;
+    const uint32_t tag = to + 9;
+    bool out = vu.vi[1] != 0;
+    uint16_t kind = 0;
+    for (int n = 0; n < 32; n++) {
+        // the one before the last: its corners
+        f24 = mulBy<3>(corner, f21);
+        f26 = withInt(vaddq_f32(f21, f24), out ? vu.vi[8] : 0);
+        const V low = vsubq_f32(f21, f24);
+        f18 = vsetq_lane_f32(vgetq_lane_f32(low, 1), vsetq_lane_f32(vgetq_lane_f32(low, 0), f18, 0), 1);
+        // the last one: its place on the screen, its size in w
+        f29 = vaddq_f32(f29, f28);
+        f17 = vminq_f32(f17, most);
+        sum = vaddq_f32(sum, m3);
+        f27 = plus<2>(sum, m2, f29);
+        out = outside(f27);
+        f22 = withW(vmulq_f32(f27, scale), vgetq_lane_f32(f29, 3));
+        f21 = vaddq_f32(vmulq_n_f32(f22, inverse(vgetq_lane_f32(f27, 3))), offset);
+        // a new one
+        const V place = ints(m, from), speed = vmulq_n_f32(ints(m, from + 1), 1.0f / 4096);
+        kind = m.i(from + 1, 3), from += 2, to += 5;
+        const float age = now - vgetq_lane_f32(place, 3);
+        f31 = withW(place, age), f30 = vmulq_n_f32(speed, age);
+        f20 = m.v(kind + 2u), f19 = m.v(kind + 3u), f29 = m.v(kind), f28 = m.v(kind + 1u);
+        m.put(to, f17);
+        putXY(m, to + 6, f29), putXY(m, to + 8, f28);
+        f17 = vmaxq_f32(vaddq_f32(f20, vmulq_n_f32(f19, age)), least);
+        f23 = withW(vaddq_f32(f31, f30), vgetq_lane_f32(f23, 3));
+        const float falls = vgetq_lane_f32(f29, 2) * age;
+        f29 = vsetq_lane_f32(falls * age, withW(f29, vgetq_lane_f32(f29, 3) * age), 2);
+        f28 = vsetq_lane_f32(vgetq_lane_f32(f23, 2), f28, 2);
+        sum = plus<1>(mulBy<0>(m0, f23), m1, f23);
+        m.put(to - 3, f18), m.put(to - 1, f26);
+    }
+    m.put(tag, f(8));
+    const std::pair<int, V> kept[] = {{17, f17}, {18, f18}, {19, f19}, {20, f20}, {21, f21}, {22, f22}, {23, f23}, {24, f24}, {26, f26}, {27, f27}, {28, f28}, {29, f29}, {30, f30}, {31, f31}};
+    for (const auto &[i, v] : kept)
+        vst1q_f32(vu.vf[i], v);
+    vst1q_f32(vu.acc, sum), vu.vi[1] = out, vu.vi[12] = kind;
+    if (vu.kick)
+        vu.kick(tag & 1023);
+}
+APART void streaks(ps2::Vu1 &vu, const Memory &m)
+{
+    auto f = [&](int i) { return vld1q_f32(vu.vf[i]); };
+    const V m0 = f(1), m1 = f(2), m2 = f(3), m3 = f(4), least = vdupq_n_f32(vu.vf[5][1]), most = vdupq_n_f32(vu.vf[5][2]);
+    const V scale = vsetq_lane_f32(1, f(6), 3), offset = vsetq_lane_f32(0, f(7), 3);
+    const float now = vu.vf[5][3];
+    uint32_t from = vu.itop & 1023, to = from + 0x80;
+    const uint32_t tag = to - 1;
+    for (int n = 0; n < 30; n++, from += 2, to += 4) {
+        const V place = ints(m, from), speed = vmulq_n_f32(ints(m, from + 1), 1.0f / 4096);
+        const uint16_t kind = m.i(from + 1, 3);
+        const V about = m.v(kind);
+        const float age = now - vgetq_lane_f32(place, 3), falls = vgetq_lane_f32(about, 0);
+        auto after = [&](float time) {                  // where it is then, in the camera's numbers
+            V at = vmulq_n_f32(speed, time);
+            at = vaddq_f32(vsetq_lane_f32(add(vgetq_lane_f32(at, 2), falls * time * time), at, 2), place);
+            V p = mulBy<0>(m0, at);
+            p = plus<1>(p, m1, at), p = plus<2>(p, m2, at);
+            return vaddq_f32(p, m3);
+        };
+        auto shown = [&](V p) { return vaddq_f32(vmulq_n_f32(vmulq_f32(p, scale), inverse(vgetq_lane_f32(p, 3))), offset); };
+        const V head = after(age), end = after(age - vgetq_lane_f32(about, 3));
+        const V color = vminq_f32(vmaxq_f32(vaddq_f32(m.v(kind + 2u), vmulq_n_f32(m.v(kind + 3u), age)), least), most);
+        m.put(to, color), m.put(to + 1, shown(head)), m.put(to + 2, withW(color, 0)), m.put(to + 3, shown(end));
+        const uint32_t w = outside(head) ? 0xFFFF : 0;
+        memcpy(m.at(to + 3) + 12, &w, 4);
+    }
+    m.put(tag, f(11));
+    if (vu.kick)
+        vu.kick(tag & 1023);
+}
+bool particles(ps2::Vu1 &vu)
+{
+    const Memory m{vu.data};
+    vu.vi[5] ? streaks(vu, m) : sprites(vu, m);
+    return true;
+}
 }  // namespace
 
 static bool run(ps2::Vu1 &vu, int start)
 {
     Numbers n;
     switch (start) {
+    case 0x17: case 0x18: return particles(vu);
     case 0x38: return drawWater(vu);
     case 0x42: return meshSkin<false>(vu);
     case 0x44: return meshSkin<true>(vu);
@@ -343,7 +441,7 @@ static void collect(ps2::Vu1 &vu, std::vector<uint32_t> &all)
 
 bool program(ps2::Vu1 &vu, int start)
 {
-    if (check && (start == 0x38 || start == 0x42 || start == 0x44 || start == 0x46 || start == 0x48)) {      // the original first, both on copies
+    if (check && (start == 0x17 || start == 0x18 || start == 0x38 || start == 0x42 || start == 0x44 || start == 0x46 || start == 0x48)) {      // the original first, both on copies
         static ps2::Vu1 other, mine;
         other = vu, mine = vu;
         std::vector<uint32_t> theirs, own;
