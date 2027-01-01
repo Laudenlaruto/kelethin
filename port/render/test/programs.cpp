@@ -1,4 +1,4 @@
-// The six programs of programs.cpp against the interpreter, with the game's own code and made-up models, pieces of the world and water. The code is read from the player's executable.
+// The programs of programs.cpp against the interpreter, with the game's own code and made-up models, pieces of the world and water. The code is read from the player's executable.
 //   clang++ -std=c++20 -O2 -Wall -fwrapv -I. port/render/test/programs.cpp port/render/programs.cpp port/graphics/vu1.cpp -o build/port/test_programs && build/port/test_programs [iso/SLUS_205.65] [seed]
 // Every line ends with a sum of what was left in the VU (registers, memory, packets): it has to be the same on all machines. In the last part the memory is full of anything,
 // also of infinity and of what is no number; the interpreter does not know those, so there only the sums count. Of two operands that are no number the processor takes the first, and which one
@@ -40,6 +40,12 @@ static bool load(const char *file)
         memcpy(vu.code + to * 8, elf + at + 4, n * 8);
         at += n * 8, blocks++;
     }
+    // the map's program goes to the end of the memory for code, as the game's loadProgram() has it
+    at = 0;
+    for (U i = 0, ph = word(28); i < (word(44) & 0xFFFF); i++, ph += 32)
+        if (word(ph) == 1 && 0x334120 - word(ph + 8) < word(ph + 16)) at = word(ph + 4) + 0x334120 - word(ph + 8);
+    if (!at || at + 0x330 > size) return false;
+    memcpy(vu.code + 0x79A * 8, elf + at, 0x330);
     return blocks == 8;
 }
 
@@ -99,6 +105,10 @@ static void both(Result &r, int start, bool compare)
             for (int i : {21, 22, 23, 24, 25, 26, 27, 28, 29, 31}) same &= (clipped && (i == 24 || i == 26)) || !memcmp(original.vf[i], mine.vf[i], 16);
             same &= original.vi[4] == mine.vi[4] && original.vi[9] == mine.vi[9];
         }
+        // what the programs that come later read of the registers
+        if (start == 0x2C || start == 0x2E) same &= !memcmp(original.vf[14], mine.vf[14], 16) && !memcmp(original.vf[20], mine.vf[20], 16) && original.vi[4] == mine.vi[4] && original.vi[9] == mine.vi[9];
+        if (start == 0x30) same &= !memcmp(original.vf[1], mine.vf[1], 64) && original.vi[4] == mine.vi[4];
+        if (start == 0x79C) same &= !memcmp(original.vf[26], mine.vf[26], 16) && original.vi[11] == mine.vi[11] && original.vi[12] == mine.vi[12];
         for (U q = spareFrom; q < spareTo; q++) memcpy(original.data + q * 16, mine.data + q * 16, 16);
         same &= !memcmp(original.data, mine.data, sizeof mine.data);
         if (!same && r.memory++ < 3)
@@ -300,6 +310,74 @@ static void particles(bool lines, bool wide, const char *name)
     r.print(name, true);
 }
 
+static void pose(U T)
+{
+    wholes(T, from(1, 64), from(0, 9), 0, 0);
+    for (U q = 1; q <= 192; q++) wholes(T + q, from(-32768, 32767), from(-32768, 32767), from(-32768, 32767), from(-32768, 32767));
+}
+static void bones(bool wide, const char *name)
+{
+    Result r;
+    spareFrom = spareTo = 0;
+    vu.top = 0x100;
+    for (int i = 0; i < 400; i++) {
+        begin();
+        view(vu.top, chance(40), wide), vu.itop = uint16_t(from(0, 1)), setup(0x02);
+        if (chance(20)) { both(r, 0x1E, true); continue; }
+        otherHalf(), pose(vu.top), both(r, 0x3A, true);
+        both(r, 0x0C, true);
+    }
+    r.print(name, true);
+}
+static void shadows(bool wide, const char *name)
+{
+    Result r;
+    spareFrom = spareTo = 0;
+    vu.top = 0x100;
+    for (int i = 0; i < 400; i++) {
+        begin();
+        const bool posed = chance(80);
+        pose(vu.top), both(r, 0x3A, true);
+        view(0x300, chance(40), wide), wholes(0x304, 0x8000, 0x41AB4000, 0x5353, 0), wholes(0x305, 0, 0, 0, 0), real(0x305, 0, part(4));
+        vu.itop = 0x300, both(r, posed ? 0x2C : 0x2E, true);
+        for (int list = from(1, 5), half = 0; list > 0; list--, half ^= 0x100) {
+            const int n = from(1, 45);
+            wholes(U(0x200 + half), n, 0, 0, 0);
+            for (int k = 1; k <= n; k++) wholes(U(0x200 + half + k), from(-32768, 32767), from(-32768, 32767), from(-32768, 32767), from(-128, 127) * 256 + 4 * from(0, posed ? int(mine.data[1023 * 16 + 8]) - 1 : 63));
+            both(r, 0x30, true);
+        }
+    }
+    r.print(name, true);
+}
+static void map(bool wide, const char *name)
+{
+    Result r;
+    spareFrom = spareTo = 0;
+    for (int i = 0; i < 300; i++) {
+        begin();
+        const int width = from(1, 30);
+        const float size = wide ? 900 : 12;
+        wholes(0, 0, 0, 0, 0), wholes(1, 0, 0, 0, 0), wholes(2, 0, 0, 0, 0), wholes(3, 0, 0, 0, 0), wholes(4, 0, 0, 0, 0);
+        for (int f = 0; f < 2; f++) real(0, f, 2048 + part(1200)), real(1, f, part(size)), real(2, f, part(size));
+        real(3, 0, 9.9f), real(4, 1, 9.9f);
+        wholes(5, (width - 1) | 0x8000, int(0xC0AE4000), 0x31531531, 0x5315), wholes(6, width, 0, 0, 0);
+        for (int k = 0; k < 8; k++) {
+            int c[4] = {0, 3, 6, 9};
+            auto swap = [&](int a, int b) { const int t = c[a]; c[a] = c[b], c[b] = t; };
+            if (k & 1) swap(0, 2), swap(3, 1);
+            if (k & 2) swap(0, 1), swap(2, 3);
+            if (k & 4) swap(1, 2);
+            wholes(U(7 + k), c[0], c[1], c[2], c[3]);
+        }
+        setup(0x79A);
+        for (int row = 0, buffer = 0x200; row < 12; row++, buffer ^= 0x200) {
+            for (int k = 0; k < width; k++) wholes(U(buffer + k), from(0, 255), from(0, 255), from(0, 9), from(0, 9));
+            both(r, 0x79C, true);
+        }
+    }
+    r.print(name, true);
+}
+
 // Any bits in memory and registers, often or seldom special ones: no machine calculates otherwise (but see above)
 static void anything(int start, int often, const char *name)
 {
@@ -343,6 +421,8 @@ int main(int argc, char **argv)
     world(0x48, true, 1, "48 numbers of every size");
     water(true, "38 numbers of every size");
     particles(false, false, "18 particleList"), particles(true, false, "18 particleList, lines");
+    bones(false, "0C 1E 3A bones"), shadows(false, "2C 2E 30 shadows"), map(false, "79C a row of the map");
+    bones(true, "0C 1E 3A numbers of every size"), shadows(true, "2C 2E 30 numbers of every size"), map(true, "79C a large map");
     particles(false, true, "18 numbers of every size"), particles(true, true, "18 numbers of every size, lines");
     begin(), whole(1019, 3, 1);
     const bool halo = render::program(vu, 0x42) || render::program(vu, 0x44);

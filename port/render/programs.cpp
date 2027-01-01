@@ -412,13 +412,157 @@ bool particles(ps2::Vu1 &vu)
     vu.vi[5] ? streaks(vu, m) : sprites(vu, m);
     return true;
 }
+
+// The same matrix for all 64 bones
+void sameBones(const Memory &m, uint32_t to, const V (&matrix)[4])
+{
+    for (int i = 0; i < 64; i++)
+        for (V row : matrix)
+            m.put(to++, row);
+}
+// The pose: three rows of whole numbers for each bone
+APART bool loadBones(ps2::Vu1 &vu)
+{
+    const Memory m{vu.data};
+    uint32_t from = vu.top & 1023;
+    const uint32_t n = m.i(from, 0);
+    if (!n)
+        return false;
+    memcpy(m.at(1023) + 8, &n, 4);
+    from++;
+    const V parts = {1.0f / 4096, 1.0f / 4096, 1.0f / 4096, 1.0f / 64};
+    for (uint32_t k = 0; k < n; k++)
+        for (uint32_t row = 0; row < 3; row++)
+            m.put(4 * k + row, vmulq_f32(ints(m, from++), parts));
+    return true;
+}
+// Every bone, then the matrix
+APART bool turnBones(const Memory &m, uint32_t to, const V (&matrix)[4])
+{
+    const uint32_t n = m.i(1023, 2);
+    if (!n)
+        return false;
+    for (uint32_t k = 0; k < n; k++, to += 4) {
+        const V a = m.v(4 * k), b = m.v(4 * k + 1), c = m.v(4 * k + 2);
+        m.put(to, plus<0>(plus<0>(mulBy<0>(matrix[0], a), matrix[1], b), matrix[2], c));
+        m.put(to + 1, plus<1>(plus<1>(mulBy<1>(matrix[0], a), matrix[1], b), matrix[2], c));
+        m.put(to + 2, plus<2>(plus<2>(mulBy<2>(matrix[0], a), matrix[1], b), matrix[2], c));
+        m.put(to + 3, vaddq_f32(plus<3>(plus<3>(mulBy<3>(matrix[0], a), matrix[1], b), matrix[2], c), matrix[3]));
+    }
+    return true;
+}
+bool bones(ps2::Vu1 &vu, int start)
+{
+    const Memory m{vu.data};
+    const V view[4] = {vld1q_f32(vu.vf[1]), vld1q_f32(vu.vf[2]), vld1q_f32(vu.vf[3]), vld1q_f32(vu.vf[4])};
+    if (start == 0x0C)
+        return turnBones(m, 0, view);
+    sameBones(m, 0, view);
+    return true;
+}
+// The bones of a shadow lie behind the others
+bool shadowBones(ps2::Vu1 &vu, int start)
+{
+    const Memory m{vu.data};
+    const uint32_t from = vu.itop & 1023;
+    const V flat[4] = {m.v(from), m.v(from + 1), m.v(from + 2), m.v(from + 3)}, tag = m.v(from + 4), size = m.v(from + 5);
+    if (start == 0x2E)
+        sameBones(m, 0x100, flat);
+    else if (!turnBones(m, 0x100, flat))
+        return false;
+    vst1q_f32(vu.vf[14], tag), vst1q_f32(vu.vf[20], size);
+    vu.vi[4] = 0x100, vu.vi[9] = 0x8000;
+    return true;
+}
+// A shadow is made of discs, each on a bone
+APART bool shadowList(ps2::Vu1 &vu)
+{
+    const Memory m{vu.data};
+    const uint16_t half = ~vu.vi[4] & 0x100;
+    uint32_t from = half + 0x201u, to = from + 0x32;
+    const uint32_t tag = to - 1;
+    const uint16_t n = m.i(from - 1, 0);
+    if (!n)
+        return false;
+    vu.vi[4] = half;
+    const int32_t first[4] = {64, 64, 64, 80}, second[4] = {416, 416, 416, 432};          // the corners in the texture, 4 and 26 texels
+    const float scale = vu.vf[20][0];
+    V row[4];
+    for (uint32_t k = 0; k < n; k++, from++, to += 4) {
+        const uint32_t bone = (m.i(from, 3) & 255u) + 256;
+        for (uint32_t r = 0; r < 4; r++)
+            row[r] = m.v(bone + r);
+        const V ball = vmulq_n_f32(ints(m, from), 1.0f / 16);
+        const V middle = vaddq_f32(plus<2>(plus<1>(mulBy<0>(row[0], ball), row[1], ball), row[2], ball), row[3]), size = vdupq_n_f32(times(vgetq_lane_f32(ball, 3), scale)), none = vdupq_n_f32(0);
+        memcpy(m.at(to), first, 16), memcpy(m.at(to + 2), second, 16);
+        m.put(to + 1, none), putXY(m, to + 1, vaddq_f32(middle, size));
+        m.put(to + 3, none), putXY(m, to + 3, vsubq_f32(middle, size));
+    }
+    for (int r = 0; r < 4; r++)
+        vst1q_f32(vu.vf[1 + r], row[r]);
+    const uint32_t count = uint16_t(n | vu.vi[9]);
+    memcpy(m.at(tag), &count, 4), memcpy(m.at(tag) + 4, &vu.vf[14][1], 12);
+    if (vu.kick)
+        vu.kick(tag & 1023);
+    return true;
+}
+
+// A row of the map: a strip of two triangles for each tile. The colours of its upper corners are those that the row before has at its lower ones, so the first row draws nothing.
+APART bool mapRow(ps2::Vu1 &vu)
+{
+    const Memory m{vu.data};
+    auto f = [&](int i) { return vld1q_f32(vu.vf[i]); };
+    const uint16_t width = vu.vi[13];
+    if (!width)
+        return false;
+    const V across = f(31), down = f(30), right = f(28), below = f(29);
+    const uint32_t start = vu.vi[12] + 0x40u;
+    V upper = f(26), lower = vaddq_f32(upper, down);
+    vst1q_f32(vu.vf[26], lower);
+    upper = vaddq_f32(upper, vdupq_n_f32(0)), lower = vaddq_f32(lower, vdupq_n_f32(0));
+    auto fixed = [](V v) { return vreinterpretq_f32_s32(vcvtq_n_s32_f32(v, 4)); };
+    V before = vdupq_n_f32(0);                      // the colour of the tile on the left
+    uint32_t at = start;
+    for (uint32_t k = 0; k < width; k++, at += 12) {
+        const int32_t tile = m.w(vu.vi[12] + k, 0);
+        const uint16_t seen = m.i(vu.vi[12] + k, 1);
+        const int32_t color[4] = {255, 255, 255, int16_t(seen)};
+        const V mine = vreinterpretq_f32_s32(vld1q_s32(color));
+        const uint32_t turned = 1004u + uint32_t(int32_t(add(times(float(tile), 0.03125f), 0.01f)));
+        const V corner = {float((tile & 31) * 10), float((seen & 15) * 10), 0, 0};         // where the tile is in the texture
+        m.put(at, m.v(at + 515)), m.put(at + 2, fixed(upper)), m.put(at + 3, before), m.put(at + 5, fixed(lower));
+        upper = vaddq_f32(upper, across), lower = vaddq_f32(lower, across);
+        const V next = m.v(at + 521), both = vaddq_f32(corner, right);
+        m.put(at + m.i(turned, 2) + 1u, fixed(both)), m.put(at + m.i(turned, 1) + 1u, fixed(vaddq_f32(corner, below))), m.put(at + m.i(turned, 0) + 1u, fixed(corner));
+        m.put(at + 6, next), m.put(at + 8, fixed(upper)), m.put(at + 9, mine), m.put(at + 11, fixed(lower));
+        m.put(at + m.i(turned, 3) + 1u, fixed(vaddq_f32(both, below)));
+        before = mine;
+    }
+    m.put(start + 11, f(27));
+    if (!vu.vi[11] && vu.kick)
+        vu.kick((start + 11) & 1023);
+    vu.vi[11] = 0, vu.vi[12] += 0x200;
+    return true;
+}
+// Three programs take turns at the end of the memory for code, and two of them start here: what stands there tells which
+bool isMap(const ps2::Vu1 &vu)
+{
+    uint32_t jump, first;
+    memcpy(&jump, vu.code + 0x79C * 8, 4), memcpy(&first, vu.code + 0x7B8 * 8, 4);
+    return jump == 0x4000001B && first == 0x10016000;
+}
 }  // namespace
 
 static bool run(ps2::Vu1 &vu, int start)
 {
     Numbers n;
     switch (start) {
+    case 0x0C: case 0x1E: return bones(vu, start);
     case 0x17: case 0x18: return particles(vu);
+    case 0x2C: case 0x2E: return shadowBones(vu, start);
+    case 0x30: return shadowList(vu);
+    case 0x3A: return loadBones(vu);
+    case 0x79C: return isMap(vu) && mapRow(vu);
     case 0x38: return drawWater(vu);
     case 0x42: return meshSkin<false>(vu);
     case 0x44: return meshSkin<true>(vu);
@@ -441,7 +585,7 @@ static void collect(ps2::Vu1 &vu, std::vector<uint32_t> &all)
 
 bool program(ps2::Vu1 &vu, int start)
 {
-    if (check && (start == 0x17 || start == 0x18 || start == 0x38 || start == 0x42 || start == 0x44 || start == 0x46 || start == 0x48)) {      // the original first, both on copies
+    if (check) {      // the original first, both on copies
         static ps2::Vu1 other, mine;
         other = vu, mine = vu;
         std::vector<uint32_t> theirs, own;
