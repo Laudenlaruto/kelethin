@@ -18,4 +18,4 @@ A test program completed all 63 story levels in one session. No person has compl
 - You can replace game textures with your own PNG files.
 - You can turn off each image improvement to get the original appearance.
 
-[port/ROADMAP.md](../port/ROADMAP.md) shows the plan.
+The [roadmap](roadmap.md) shows the plan.

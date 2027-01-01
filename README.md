@@ -58,6 +58,7 @@ You must have a computer with an x86-64 processor and a Vulkan driver. We tested
 - [Co-op](docs/co-op.md)
 - [Your files](docs/files.md) and [replacement textures](docs/textures.md)
 - [Status and features](docs/status.md)
+- [Roadmap](docs/roadmap.md)
 - For developers: [the port](port/README.md), [tests](docs/testing.md), [code rules](docs/code-rules.md)
 
 ## License

@@ -23,4 +23,4 @@ This folder contains all the code that lets the game operate on a computer. The 
 - [Rules for changes to the code](../docs/code-rules.md)
 - [Replacement textures](../docs/textures.md)
 - [How the game draws an image](graphics/FRAME.md) and [its VU1 programs](graphics/PROGRAMS.md)
-- [Roadmap](ROADMAP.md)
+- [Roadmap](../docs/roadmap.md)
