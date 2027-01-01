@@ -557,6 +557,7 @@ void Gs::write(int address, uint64_t value)
     if (memory.size() < SIZE + sizeof(Extra)) prepare(*this);
     if (address < 0 || address >= 0x80) { say(hex("register", uint64_t(address))); return; }
     if (address != HWREG) reg[address] = value;
+    changes++;
     switch (address) {
     case PRIM: queued = 0; if (value & 0x80) say("AA1 (edges are not smoothed)"); break;
     case PRMODE: if (value & 0x80) say("AA1 (edges are not smoothed)"); break;
@@ -625,6 +626,7 @@ void Gs::image(const uint8_t *data, size_t bytes)
 
 size_t Gs::gif(const uint8_t *data, size_t quadwords)
 {
+    if (memory.size() < SIZE + sizeof(Extra)) prepare(*this);
     size_t at = 0;
     while (at < quadwords) {
         uint64_t tag, regs;
@@ -645,14 +647,15 @@ size_t Gs::gif(const uint8_t *data, size_t quadwords)
                 if (++which == count) which = 0;
                 switch (r) {
                 case PRIM: write(PRIM, lo & 0x7FF); break;
-                case RGBAQ: write(RGBAQ, (lo & 0xFF) | (lo >> 32 & 0xFF) << 8 | (hi & 0xFF) << 16 | (hi >> 32 & 0xFF) << 24 | uint64_t(q) << 32); break;
-                case ST: q = uint32_t(hi); write(ST, lo); break;
+                // a vertex has these three: without the way through write()
+                case RGBAQ: reg[RGBAQ] = (lo & 0xFF) | (lo >> 32 & 0xFF) << 8 | (hi & 0xFF) << 16 | (hi >> 32 & 0xFF) << 24 | uint64_t(q) << 32; stq[2] = number(q); break;
+                case ST: q = uint32_t(hi); reg[ST] = lo; stq[0] = number(uint32_t(lo)); stq[1] = number(uint32_t(lo >> 32)); break;
                 case UV: write(UV, (lo & 0x3FFF) | (lo >> 32 & 0x3FFF) << 16); break;
                 case XYZF2: case XYZ2: {
                     uint64_t xy = (lo & 0xFFFF) | (lo >> 32 & 0xFFFF) << 16;
                     int to = hi >> 47 & 1 ? r + XYZF3 - XYZF2 : r;           // the ADC bit: the vertex counts, but nothing is drawn
-                    if (r == XYZF2) write(to, xy | (hi >> 4 & 0xFFFFFF) << 32 | (hi >> 36 & 0xFF) << 56);
-                    else write(to, xy | hi << 32);
+                    reg[to] = r == XYZF2 ? xy | (hi >> 4 & 0xFFFFFF) << 32 | (hi >> 36 & 0xFF) << 56 : xy | hi << 32;
+                    vertex(*this, reg[to], r == XYZF2, to == r);
                     break;
                 }
                 case FOG: write(FOG, (hi >> 36 & 0xFF) << 56); break;

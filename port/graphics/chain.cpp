@@ -78,7 +78,11 @@ void unpack(Chain &c, uint32_t code, const uint8_t *data)
     if (!useMask && !c.mode && u.cl >= u.wl && !u.colour && !(u.fields == 3 && u.bits != 32)) {
         uint8_t *const memory = c.vu.data;
         auto each = [&](auto one) {
-            for (int i = 0; i < u.num; i++) one(memory + ((address + uint32_t(u.cl == u.wl ? i : i / u.wl * u.cl + i % u.wl)) & 0x3FF) * 16, i);
+            uint32_t to = address;
+            for (int i = 0, turn = 0; i < u.num; i++) {
+                one(memory + (to++ & 0x3FF) * 16, i);
+                if (++turn == u.wl) turn = 0, to += uint32_t(u.cl - u.wl);
+            }
         };
         if (u.bits == 32 && u.fields == 4) each([&](uint8_t *to, int i) { memcpy(to, data + i * 16, 16); });
         else if (u.bits == 32 && u.fields == 3) each([&](uint8_t *to, int i) {
@@ -86,9 +90,9 @@ void unpack(Chain &c, uint32_t code, const uint8_t *data)
             else memcpy(to, data + i * 12, 12), memset(to + 12, 0, 4);
         });
         else {
-            const int fields = u.fields;
-            auto wide = [&](auto kind) {
+            auto copies = [&](auto kind, auto count) {      // the count as a type: copies of a fixed size
                 using T = decltype(kind);
+                constexpr int fields = decltype(count)::value;
                 each([&](uint8_t *to, int i) {
                     T v[4];
                     memcpy(v, data + size_t(i * fields) * sizeof(T), size_t(fields) * sizeof(T));
@@ -97,6 +101,11 @@ void unpack(Chain &c, uint32_t code, const uint8_t *data)
                     const uint32_t out[4] = {uint32_t(v[0]), uint32_t(v[1]), uint32_t(v[2]), uint32_t(v[3])};
                     memcpy(to, out, 16);
                 });
+            };
+            auto wide = [&](auto kind) {
+                if (u.fields == 1) copies(kind, std::integral_constant<int, 1>());
+                else if (u.fields == 2) copies(kind, std::integral_constant<int, 2>());
+                else copies(kind, std::integral_constant<int, 4>());
             };
             if (u.bits == 32) wide(uint32_t());
             else if (u.bits == 16 && isUnsigned) wide(uint16_t());

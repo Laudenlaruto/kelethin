@@ -19,6 +19,7 @@ struct Vertex {                 // as it leaves the GIF, before the rasterizer
 struct Gs {
     std::vector<uint8_t> memory = std::vector<uint8_t>(4 << 20);   // 4 MB, in the chip's own arrangement of pages and blocks
     uint64_t reg[0x80] = {};    // the last value of every register (A+D addresses)
+    uint64_t changes = 0;       // goes up with every register but those of a single vertex: as long as it stays, the next triangle is drawn like the last
     long triangles = 0, sprites = 0, lines = 0, uploads = 0;
     std::vector<std::string> unknown;       // what was asked for and is not there, each once
 

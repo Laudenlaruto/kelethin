@@ -131,11 +131,12 @@ struct Gpu::Inside {
     SDL_GPUTextureFormat deep = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;    // of the depths
     int width = 0, height = 0;
     float view = 1280, side = 0;                                // how much the picture shows of what the game draws, in its units, and how much of that is left of its own picture
-    SDL_GPUTexture *color = nullptr, *depth = nullptr, *shadowDepth = nullptr, *copy = nullptr, *last = nullptr, *white = nullptr;
+    SDL_GPUTexture *color = nullptr, *depth = nullptr, *shadowDepth = nullptr, *last = nullptr, *white = nullptr;
     SDL_GPUTexture *fine = nullptr, *fineDepth = nullptr;       // the picture with four measuring points in every pixel, when edges are smooth; `color` is made from it
     bool canBeFine = false;
+    std::vector<SDL_GPUTexture *> copies;                       // pieces of the picture (heat, distortion): a fire has nine, and those that follow each other are made together, for the same reason
     std::vector<SDL_GPUTexture *> shadows;                      // one for each that a picture has: all are drawn before the picture itself, which a change of target in the middle would slow down
-    int shadowSize = 0;
+    int shadowSize = 0, copyWide = 0, copyHigh = 0;
     SDL_GPUSampler *samplers[2][2] = {}, *slanted[2] = {};      // linear, repeating; for the player's own textures, which have smaller ones of themselves: sharp on slanted ground, too
     SDL_GPUGraphicsPipeline *pipelines[3][2][3][2] = {};        // one measuring point, four, four and the texture at each of them; subtracting; depth: always, greater or equal, greater; writing depth
     SDL_GPUGraphicsPipeline *show = nullptr, *blur = nullptr;
@@ -165,7 +166,7 @@ struct Gpu::Inside {
         uint32_t first, count;
         SDL_GPUTexture *bound;                                  // its texture, once the picture is complete
         bool own;                                               // which is one of the player's
-        int shadow;                                             // which of the shadows it draws or shows
+        int shadow;                                             // which of the shadows or copies it makes or shows
         int copy[4];                                            // x, y, width, height; of triangles: the rectangle they are cut to
     };
     std::vector<Point> vertices;
@@ -217,6 +218,7 @@ struct Gpu::Inside {
     bool forgets = false;                                       // forget() was called while a picture was made
     SDL_GPUFence *sent[2] = {};                                 // the last two pictures on their way to the card
     std::vector<uint64_t> lastKey;                              // the registers that the last step was made from
+    uint64_t keyChanges = 0, keyTexture = 0;                    // gs.changes and the texture when it was last compared
     int lastStep = -1;
 
     void primitive(const ps2::Vertex *v, int count);
@@ -224,8 +226,8 @@ struct Gpu::Inside {
     int add(uint64_t name, std::vector<uint8_t> pixels, int w, int h, bool repeat);
     SDL_GPUTexture *make(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, int w, int h, SDL_GPUSampleCount points = SDL_GPU_SAMPLECOUNT_1);
     bool targets();
-    SDL_GPUTexture *textureOf(int n) const { return n >= 0 ? pictures[size_t(n)].texture : n == COPY ? copy : white; }
-    bool oneMoreShadow();
+    SDL_GPUTexture *textureOf(int n) const { return n >= 0 ? pictures[size_t(n)].texture : white; }
+    bool oneMore(std::vector<SDL_GPUTexture *> &list, int w, int h);
 };
 
 Gpu::Gpu() : in(new Inside) {}
@@ -246,10 +248,11 @@ SDL_GPUTexture *Gpu::Inside::make(SDL_GPUTextureFormat format, SDL_GPUTextureUsa
 
 bool Gpu::Inside::targets()
 {
-    for (SDL_GPUTexture *t : shadows)
+    for (auto *list : {&shadows, &copies})
+      for (SDL_GPUTexture *t : *list)
         SDL_ReleaseGPUTexture(device, t);
-    shadows.clear();
-    for (SDL_GPUTexture **t : {&color, &depth, &shadowDepth, &copy, &last, &fine, &fineDepth}) {
+    shadows.clear(), copies.clear();
+    for (SDL_GPUTexture **t : {&color, &depth, &shadowDepth, &last, &fine, &fineDepth}) {
         if (*t)
             SDL_ReleaseGPUTexture(device, *t);
         *t = nullptr;
@@ -261,9 +264,9 @@ bool Gpu::Inside::targets()
     color = make(rgba, both, width, height);
     depth = make(z, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);      // (the night looks at it)
     shadowDepth = make(z, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, shadowSize, shadowSize);
-    copy = make(rgba, both, std::max(1, int(128 * float(width) / view)), std::max(1, 128 * height / 448));
+    copyWide = std::max(1, int(128 * float(width) / view)), copyHigh = std::max(1, 128 * height / 448);
     last = make(rgba, both, width, height);
-    if (!color || !depth || !shadowDepth || !copy || !last || !oneMoreShadow())
+    if (!color || !depth || !shadowDepth || !last || !oneMore(shadows, shadowSize, shadowSize) || !oneMore(copies, copyWide, copyHigh))
         return false;
     if (choice->smoothEdges && canBeFine) {
         fine = make(rgba, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, width, height, SDL_GPU_SAMPLECOUNT_4);
@@ -277,7 +280,7 @@ bool Gpu::Inside::targets()
         }
     }
     SDL_GPUCommandBuffer *c = SDL_AcquireGPUCommandBuffer(device);
-    for (SDL_GPUTexture *t : {color, copy, last, fine}) {
+    for (SDL_GPUTexture *t : {color, last, fine}) {
         if (!t)
             continue;
         SDL_GPUColorTargetInfo info = {};
@@ -299,9 +302,9 @@ bool Gpu::Inside::targets()
 }
 
 // Another one, empty
-bool Gpu::Inside::oneMoreShadow()
+bool Gpu::Inside::oneMore(std::vector<SDL_GPUTexture *> &list, int w, int h)
 {
-    SDL_GPUTexture *t = make(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, shadowSize, shadowSize);
+    SDL_GPUTexture *t = make(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, w, h);
     if (!t)
         return false;
     SDL_GPUCommandBuffer *c = SDL_AcquireGPUCommandBuffer(device);
@@ -309,7 +312,7 @@ bool Gpu::Inside::oneMoreShadow()
     info.texture = t, info.load_op = SDL_GPU_LOADOP_CLEAR, info.store_op = SDL_GPU_STOREOP_STORE;
     SDL_EndGPURenderPass(SDL_BeginGPURenderPass(c, &info, 1, nullptr));
     SDL_SubmitGPUCommandBuffer(c);
-    shadows.push_back(t);
+    list.push_back(t);
     return true;
 }
 
@@ -470,9 +473,10 @@ Gpu::~Gpu()
         if (f)
             SDL_ReleaseGPUFence(in->device, f);
     in->painter.end();
-    for (SDL_GPUTexture *t : in->shadows)
+    for (auto *list : {&in->shadows, &in->copies})
+      for (SDL_GPUTexture *t : *list)
         SDL_ReleaseGPUTexture(in->device, t);
-    for (SDL_GPUTexture *t : {in->color, in->depth, in->shadowDepth, in->copy, in->last, in->white, in->over, in->corner, in->fine, in->fineDepth})
+    for (SDL_GPUTexture *t : {in->color, in->depth, in->shadowDepth, in->last, in->white, in->over, in->corner, in->fine, in->fineDepth})
         if (t)
             SDL_ReleaseGPUTexture(in->device, t);
     for (auto &way : in->pipelines)
@@ -735,8 +739,9 @@ void Gpu::Inside::primitive(const ps2::Vertex *v, int count)
     const int type = int(mode & 7);
     if (const bool w = (r[0x22] & 3) == 1; w != woven)
         woven = w, textureNumber = NONE;
+    const bool same = lastStep >= 0 && gs.changes == keyChanges && texture == keyTexture && uint64_t(textureNumber) == lastKey[10];
     const uint64_t key[] = {uint64_t(woven), mode & 0x3F8, r[0x42 + c], r[0x47 + c], r[0x4C + c], r[0x4E + c], mode & 16 ? r[0x06 + c] : 0, r[0x08 + c], r[0x14 + c], texture, uint64_t(textureNumber), r[0x40 + c]};
-    if (lastStep < 0 || lastKey.size() != std::size(key) || memcmp(key, lastKey.data(), sizeof key)) {
+    if (!same && (lastStep < 0 || lastKey.size() != std::size(key) || memcmp(key, lastKey.data(), sizeof key))) {
         Step s = {};
         const unsigned page = field(r[0x4C + c], 0, 9);
         s.target = page == 0 ? MAIN : texture && page == ((place + 31u) & ~31u) >> 5 ? SHADOW : NONE;
@@ -791,6 +796,7 @@ void Gpu::Inside::primitive(const ps2::Vertex *v, int count)
         lastKey[10] = uint64_t(textureNumber);                   // it may just have been looked up
         strip = false;
     }
+    keyChanges = gs.changes, keyTexture = texture;
     Step &s = steps[size_t(lastStep)];
     if (s.target == NONE)
         return;
@@ -806,7 +812,7 @@ void Gpu::Inside::primitive(const ps2::Vertex *v, int count)
         const uint32_t n = uint32_t(vertices.size());
         if (type == 4 && strip && !memcmp(before, v, sizeof before)) {
             point(v[2]);
-            order.insert(order.end(), {n - 2, n - 1, n});
+            order.push_back(n - 2), order.push_back(n - 1), order.push_back(n);
         } else {
             point(v[0]), point(v[1]), point(v[2]);
             order.insert(order.end(), {n, n + 1, n + 2});
@@ -966,24 +972,32 @@ void Gpu::Inside::encode(SDL_GPUCommandBuffer *c, float time)
       for (const Step &s : drawn) {
         if ((s.target == SHADOW) != bool(shadowsFirst))
             continue;
-        if (s.target == COPY) {                                 // a part of the picture becomes a texture (heat, distortion)
+        if (s.target == COPY) {                                 // a part of the picture becomes a texture, and with the first of a group all of them
+            if (s.shadow)
+                continue;
             if (pass)
                 SDL_EndGPURenderPass(pass), pass = nullptr, target = NONE;
             const float sx = float(width) / view, sy = float(height) / 448;
-            SDL_GPUBlitInfo blit = {};
-            blit.source.texture = color, blit.source.x = Uint32((float(s.copy[0]) + side) * sx), blit.source.y = Uint32(float(s.copy[1]) * sy);
-            blit.source.w = Uint32(std::max(1.0f, float(s.copy[2]) * sx)), blit.source.h = Uint32(std::max(1.0f, float(s.copy[3]) * sy));
-            blit.destination.texture = copy, blit.destination.w = std::min(blit.source.w, Uint32(std::max(1, int(128 * float(width) / view))));
-            blit.destination.h = std::min(blit.source.h, Uint32(std::max(1, 128 * height / 448)));
-            blit.source.w = blit.destination.w, blit.source.h = blit.destination.h;
-            if (!metal) {                                       // Metal goes on with the picture's last row and column; Vulkan allows nothing that is not in the picture
-                if (blit.source.x >= Uint32(width) || blit.source.y >= Uint32(height))
+            for (const Step *k = &s; k != drawn.data() + drawn.size(); k++) {
+                if (k->target != COPY)
                     continue;
-                blit.source.w = blit.destination.w = std::min(blit.source.w, Uint32(width) - blit.source.x);
-                blit.source.h = blit.destination.h = std::min(blit.source.h, Uint32(height) - blit.source.y);
+                if (k != &s && !k->shadow)
+                    break;
+                SDL_GPUBlitInfo blit = {};
+                blit.source.texture = color, blit.source.x = Uint32((float(k->copy[0]) + side) * sx), blit.source.y = Uint32(float(k->copy[1]) * sy);
+                blit.source.w = Uint32(std::max(1.0f, float(k->copy[2]) * sx)), blit.source.h = Uint32(std::max(1.0f, float(k->copy[3]) * sy));
+                blit.destination.texture = copies[size_t(k->shadow)], blit.destination.w = std::min(blit.source.w, Uint32(copyWide));
+                blit.destination.h = std::min(blit.source.h, Uint32(copyHigh));
+                blit.source.w = blit.destination.w, blit.source.h = blit.destination.h;
+                if (!metal) {                                       // Metal goes on with the picture's last row and column; Vulkan allows nothing that is not in the picture
+                    if (blit.source.x >= Uint32(width) || blit.source.y >= Uint32(height))
+                        continue;
+                    blit.source.w = blit.destination.w = std::min(blit.source.w, Uint32(width) - blit.source.x);
+                    blit.source.h = blit.destination.h = std::min(blit.source.h, Uint32(height) - blit.source.y);
+                }
+                blit.load_op = SDL_GPU_LOADOP_LOAD;
+                SDL_BlitGPUTexture(c, &blit);
             }
-            blit.load_op = SDL_GPU_LOADOP_LOAD;
-            SDL_BlitGPUTexture(c, &blit);
             continue;
         }
         if (!s.count || s.target == NONE)
@@ -1104,12 +1118,20 @@ void Gpu::finish(float time)
 
     i.ownOnes();                                            // not before: what is fresh goes into the textures of the game's own size
     std::swap(i.drawn, i.steps);
-    int shadow = -1, before = MAIN;
+    int shadow = -1, before = MAIN, copy = -1;
     for (Inside::Step &s : i.drawn) {
-        if (s.target == SHADOW && before != SHADOW && size_t(++shadow) >= i.shadows.size() && !i.oneMoreShadow())
+        if (s.target == SHADOW && before != SHADOW && size_t(++shadow) >= i.shadows.size() && !i.oneMore(i.shadows, i.shadowSize, i.shadowSize))
             shadow--;
         before = s.target, s.shadow = std::max(shadow, 0);
-        s.bound = s.picture == SHADOW ? i.shadows[size_t(s.shadow)] : i.textureOf(s.picture), s.own = s.picture >= 0 && i.pictures[size_t(s.picture)].own;
+        if (s.target == COPY) {
+            if (++copy >= 64 || (size_t(copy) >= i.copies.size() && !i.oneMore(i.copies, i.copyWide, i.copyHigh)))
+                copy = 0;
+            s.shadow = copy;
+        } else if (s.picture != COPY && s.target == MAIN)
+            copy = -1;                                      // something else was drawn: the next copy has to show it
+        else if (s.picture == COPY)
+            s.shadow = std::max(copy, 0);
+        s.bound = s.picture == SHADOW ? i.shadows[size_t(s.shadow)] : s.picture == COPY ? i.copies[size_t(s.shadow)] : i.textureOf(s.picture), s.own = s.picture >= 0 && i.pictures[size_t(s.picture)].own;
     }
     i.night = night, i.between = between;
     i.encode(c, time), i.at = time;
