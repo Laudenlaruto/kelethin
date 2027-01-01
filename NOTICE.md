@@ -15,6 +15,7 @@ No data of the game is in this repository. Players need their own disc.
 |---|---|---|
 | Newlib, with Sun Microsystems' mathematics | `src/lib/newlib-*` | the notices at the top of the files, which have to stay |
 | Parts adapted from [eqoa-decomp](https://github.com/DabDavis/eqoa-decomp) at commit e803a6a | some of `src/engine` | MIT: [LICENSES/eqoa-decomp-MIT.txt](LICENSES/eqoa-decomp-MIT.txt). Its later versions are under the AGPL: nothing may be copied from those |
+| The [Champions of Norrath decompilation project](https://github.com/ensapra/champions-of-norrath), a reference for some functions | some of `src/main` and `src/engine` | MIT for its contributors' own work: [LICENSES/champions-of-norrath-decomp-MIT.txt](LICENSES/champions-of-norrath-decomp-MIT.txt). Reconstructed game code is not covered by it |
 | Libre Caslon Display | `port/app/fonts` | SIL Open Font License: [LibreCaslonDisplay-OFL.txt](port/app/fonts/LibreCaslonDisplay-OFL.txt) |
 | Sorts Mill Goudy | `port/app/fonts` | SIL Open Font License: [SortsMillGoudy-OFL.txt](port/app/fonts/SortsMillGoudy-OFL.txt) |
 

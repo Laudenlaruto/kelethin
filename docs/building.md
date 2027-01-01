@@ -75,6 +75,6 @@ build/port/champions "/path/to/your game.iso"
 | `docs/` | Instructions for players and builders |
 | `config/` | Names, addresses and compiler settings for the build |
 
-Some comments in `src/` refer to files in `tools/` and `docs/`. Those files are in the decompilation project, not in this repository. We did not include the online lobby, the network libraries or the PlayStation 2 system libraries.
+Some comments in `src/` refer to files in `tools/` and `docs/`. Those files are in the decompilation project, not in this repository. We did not include the online lobby, the login, the encryption, the network libraries or the PlayStation 2 system libraries.
 
 Refer to [port/README.md](../port/README.md) for the parts of the port.
