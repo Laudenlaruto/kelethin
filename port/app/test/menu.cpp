@@ -146,7 +146,7 @@ void warps()
     press(&MenuInput::down), CHECK(press(&MenuInput::right) == MenuWish::CHANGE && menuChange().row == 1 && menuChange().by == 1);
     press(&MenuInput::next), CHECK(!find("Kelethin") && !find("\u203A"));
     menuOpenEditor(), CHECK(menuIsEditor() && menuWhich() == GameMenu::CHARACTER);
-    about.more = acts(), menuOpenEditor(GameMenu::STORY, 3), menuPicture(W, H, about, fresh), CHECK(find("STORY") && !find("Save the game")), CHECK(press(&MenuInput::choose) == MenuWish::CHANGE && menuChange().page == 3);
+    about.more = acts(), about.more[3].rows.assign(3, {"An event", MenuRow::CHECKED, ""}), menuOpenEditor(GameMenu::STORY, 3), menuPicture(W, H, about, fresh), CHECK(find("STORY") && find(MenuRow::CHECKED) && !find("\u203A") && !find("Save the game")), CHECK(press(&MenuInput::choose) == MenuWish::CHANGE && menuChange().page == 3);
     menuClose();
 }
 
@@ -195,6 +195,12 @@ void sizes()
         about.more = acts(), menuOpenEditor(GameMenu::WARP), menuPicture(W, H, about, fresh);
         for (int k = 0; k < 16; k++)
             layout("warp"), press(&MenuInput::down);
+        for (MenuPage &p : about.more)
+            for (MenuRow &r : p.rows)
+                r.value = MenuRow::PARTLY;
+        menuOpenEditor(GameMenu::STORY), menuPicture(W, H, about, fresh);
+        for (int k = 0; k < 16; k++)
+            layout("story"), press(&MenuInput::down);
         for (const bool before : {false, true}) {
             before ? menuOpen(true, 2) : menuOpen(false);
             menuPicture(W, H, about, fresh);

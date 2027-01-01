@@ -34,7 +34,9 @@ struct MenuInput {
     bool click = false;
     bool any() const { return up || down || left || right || choose || back || previous || next || click || x >= 0; }
 };
-struct MenuRow { std::string name, value, about; bool operator==(const MenuRow &) const = default; };
+struct MenuRow { std::string name, value, about;         // value: CHECKED, UNCHECKED and PARTLY are shown as a box
+    static constexpr const char *CHECKED = "[x]", *UNCHECKED = "[ ]", *PARTLY = "[-]";
+    bool operator==(const MenuRow &) const = default; };
 struct MenuPage { std::string name; std::vector<MenuRow> rows; bool operator==(const MenuPage &) const = default; };
 struct MenuAbout {              // what the first page tells
     std::string disc;           // the name of the image's file; empty: none chosen yet

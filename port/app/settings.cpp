@@ -472,6 +472,30 @@ void drawFirst(float top, const MenuAbout &about)
     }
 }
 
+bool isBox(const std::string &value) { return value == MenuRow::CHECKED || value == MenuRow::UNCHECKED || value == MenuRow::PARTLY; }
+void box(float x, float y, const std::string &value, float size, bool here)
+{
+    const float side = size * 0.72f, thick = size * 0.07f;
+    texts.push_back({value, x, y - side, side, side});
+    piece("box " + value + " " + std::to_string(size) + (here ? " here" : ""), int(std::lround(x)), int(std::lround(y)), [&](Canvas &c) {
+        const int room = int(size * 0.5f) + 3;
+        Mask frame;
+        frame.begin(-room, -int(size) - room, int(side) + room, room);
+        Mask mark = frame;
+        stroke(frame, {{0, 0}, {0, -side}, {side, -side}, {side, 0}, {0, 0}, {0, -side * 0.1f}}, thick, thick, thick);
+        if (value == MenuRow::CHECKED)
+            stroke(mark, {{side * 0.20f, -side * 0.52f}, {side * 0.42f, -side * 0.24f}, {side * 1.06f, -side * 1.12f}}, thick * 1.2f, thick * 2, thick);
+        else if (value == MenuRow::PARTLY)
+            stroke(mark, {{side * 0.25f, -side * 0.5f}, {side * 0.75f, -side * 0.5f}}, thick * 1.6f, thick * 1.6f, thick * 1.6f);
+        Mask both = frame;
+        for (size_t i = 0; i < both.cover.size(); i++)
+            both.cover[i] = std::max(both.cover[i], mark.cover[i]);
+        c.begin(both), c.shade(soft(both, size * 0.12f), 0.8f);
+        const Color line = shown(light(here ? 0xFFE2A8 : 0xC9D2CC) * (here ? 1.0f : 0.62f)), tick = shown(light(0xFFC46A) * 1.1f);
+        c.lay(frame, [&](int, int) { return line; }), c.lay(mark, [&](int, int) { return tick; });
+    });
+}
+
 void drawSettings(float top, const MenuAbout &now)
 {
     const float u = unit, x = LEFT * u, edge = float(canvas.width) - 50 * u;
@@ -539,6 +563,10 @@ void drawSettings(float top, const MenuAbout &now)
             continue;
         Style s = plain, arrow = {Face::TEXT, plain.size * 1.25f, here ? Ink::GOLD : Ink::QUIET};
         s.ink = here ? Ink::PAGE : Ink::PALE;
+        if (isBox(items[size_t(k)].value)) {
+            box(value, y, items[size_t(k)].value, plain.size, here);
+            continue;
+        }
         write(value, y, items[size_t(k)].value, s);
         if (picking || (which == GameMenu::WARP && editing && items[size_t(k)].value.empty()))
             continue;
@@ -555,7 +583,7 @@ void drawSettings(float top, const MenuAbout &now)
     else if (editing && which == GameMenu::WARP)
         keys = {{"Go there", "Cross or Enter"}, {"Another act", "L1, R1 or Q, E"}, {"Back", "Circle or Esc"}, {"Story", "Triangle or I"}};
     else if (editing && which == GameMenu::STORY)
-        keys = {{"Change", "left, right"}, {"Another act", "L1, R1 or Q, E"}, {"Back", "Circle or Esc"}, {"Warp", "Triangle or I"}};
+        keys = {{"Check or uncheck", "Cross or Enter"}, {"Another act", "L1, R1 or Q, E"}, {"Back", "Circle or Esc"}, {"Warp", "Triangle or I"}};
     const float across = float(canvas.width) - 2 * x;
     if (!before && !picking) {
         if (ownPage())

@@ -120,8 +120,8 @@ int storyRows(int act, CharacterRow *rows, int most)
     for (int n = 0; n <= all && n < most; n++) {
         const Event *e = n ? &story[act][n - 1] : 0;
         strcpy(rows[n].name, e ? e->name : "The whole act");
-        strcpy(rows[n].value, e ? (isDone(*e) ? "Done" : "Not yet") : done == all ? "Done" : done ? "In part" : "Not yet");
-        snprintf(rows[n].about, sizeof rows[n].about, "%s%s It counts when you enter a place the next time. Nothing is kept until you save.", e ? "Done means: " : "",
+        strcpy(rows[n].value, e ? (isDone(*e) ? "[x]" : "[ ]") : done == all ? "[x]" : done ? "[-]" : "[ ]");
+        snprintf(rows[n].about, sizeof rows[n].about, "%s%s It counts when you enter a place the next time. Nothing is kept until you save.", e ? "Checked: " : "",
                  e ? e->about : "Everything below at once. What you get for it in the story, you do not get here. To go on with the next act, warp there.");
     }
     return all + 1;
