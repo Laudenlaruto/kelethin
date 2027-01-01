@@ -5,7 +5,7 @@
 set -u
 FROM=$(cd "$1" && pwd) || exit 1; UP=$(cd "$2" && pwd) || exit 1; mkdir -p "$3"; OUT=$(cd "$3" && pwd); STRENGTH=${4:-0.8}
 cd "$(dirname "$0")/../.." || exit 1
-MIX=build/port/mix; [ -x $MIX ] || { mkdir -p build/pc; c++ -std=c++20 -O3 port/textures/mix.cpp $(pkg-config --cflags --libs sdl3) -o $MIX || exit 1; }
+MIX=build/port/mix; [ -x $MIX ] || { mkdir -p build/port; c++ -std=c++20 -O3 port/textures/mix.cpp $(pkg-config --cflags --libs sdl3) -o $MIX || exit 1; }
 W=$(mktemp -d) || exit 1; trap 'rm -rf "$W"' EXIT
 while :; do
     while pgrep -f "Norrath.app/Contents/MacOS/champions" > /dev/null; do sleep 20; done
