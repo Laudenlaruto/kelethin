@@ -693,7 +693,8 @@ int Gpu::Inside::pictureFor(uint64_t tex0, uint64_t texa)
             return textureNumber = thisFrame[texture | woven] = k->second;
         }
         // What a texture does not fill would show the one before it: nobody sees that, but its name (add()) would be another one every time
-        std::fill_n(reader.memory.begin(), std::min(reader.memory.size(), size_t(4) << 20), uint8_t(0));
+        const size_t end = std::min(reader.memory.size(), size_t(4) << 20), from = std::min(end, size_t(place) * 256);       // (nothing is put before its place)
+        std::fill(reader.memory.begin() + long(from), reader.memory.begin() + long(end), uint8_t(0));
         if (data) {                                             // through the chip's memory, which knows how to read it
             uint8_t *p = const_cast<uint8_t *>(chain.memory(data));
             const uint16_t a = get<uint16_t>(p + 0x24), b = get<uint16_t>(p + 0x484);     // the places in the chip; put back, the memory is the game's
@@ -712,11 +713,11 @@ int Gpu::Inside::pictureFor(uint64_t tex0, uint64_t texa)
         }
         reader.write(0x06, tex0);                               // loads the palette
         int width = 0, height = 0;
-        const std::vector<uint8_t> all = reader.texture(tex0, texa, width, height);
+        const std::vector<uint8_t> all = reader.texture(tex0, texa, width, height, w, h);      // (the game calls most of them 1024 by 1024)
         const int sw = std::min<int>(w, width), sh = std::min<int>(h, height);
         std::vector<uint8_t> pixels(size_t(sw) * size_t(sh) * 4);
         for (int y = 0; y < sh; y++)
-            memcpy(&pixels[size_t(y * sw) * 4], &all[size_t(woven && sh % 2 == 0 ? y / 2 + y % 2 * (sh / 2) : y) * size_t(width) * 4], size_t(sw) * 4);
+            memcpy(&pixels[size_t(y * sw) * 4], &all[size_t(woven && sh % 2 == 0 ? y / 2 + y % 2 * (sh / 2) : y) * size_t(sw) * 4], size_t(sw) * 4);
         return textureNumber = thisFrame[texture | woven] = lastKnown[where] = add(name, std::move(pixels), sw, sh, sw == width && sh == height);
     }
     // something that lies in the chip's memory for longer: the reflections, the shadow's blob

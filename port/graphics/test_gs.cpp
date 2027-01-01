@@ -113,6 +113,10 @@ static void transfers()
             else for (size_t at = 0, n = 1; at < data.size(); at += n, n = n * 5 % 37 + 1) { n = std::min(n, data.size() - at); g.image(&data[at], n); }
             int tw, th, wrong = 0;
             Bytes out = g.texture(tex0(block, 4, k.psm, 8, 7, 1, 0, 8000, 0), 0x40 | 0x80ull << 32, tw, th);
+            Bytes part = g.texture(tex0(block, 4, k.psm, 8, 7, 1, 0, 8000, 0), 0x40 | 0x80ull << 32, tw, th, 50, 30);
+            bool same = part.size() == 50 * 30 * 4 && tw == 256 && th == 128;
+            for (size_t y = 0; same && y < 30; y++) same = !memcmp(&part[y * 200], &out[y * 1024], 200);
+            CHECK(same, "%s: a part of it", k.name);
             CHECK(tw == w && th == h);
             for (int i = 0; i < w * h; i++) {
                 uint32_t v = 0, want;

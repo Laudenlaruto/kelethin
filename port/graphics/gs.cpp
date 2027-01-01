@@ -178,7 +178,10 @@ struct Texture {
     }
     uint32_t texel(int x, int y) const                  // RGBA, red in the low byte
     {
-        uint32_t v = b.get(m, x, y);
+        return colour(b.get(m, x, y));
+    }
+    uint32_t colour(uint32_t v) const                   // of what stands in the memory
+    {
         if (index) {
             if (kind == 16) v = clut[(uint32_t(clutAt) + v) & 511];
             else { uint32_t at = (uint32_t(clutAt) + v) & 255; v = clut[at] | uint32_t(clut[at + 256]) << 16; }
@@ -702,7 +705,7 @@ std::vector<uint8_t> Gs::picture(int fbp, int fbw, int psm, int width, int heigh
 }
 
 // Alpha as the chip has it: 0x80 is 1.0. The palette is the one in the palette memory when this TEX0 is in force (what a drawing would use now), else it is read from local memory.
-std::vector<uint8_t> Gs::texture(uint64_t tex0, uint64_t texa, int &width, int &height) const
+std::vector<uint8_t> Gs::texture(uint64_t tex0, uint64_t texa, int &width, int &height, int wide, int high) const
 {
     uint16_t own[512] = {};
     const uint16_t *clut = own;
@@ -710,13 +713,20 @@ std::vector<uint8_t> Gs::texture(uint64_t tex0, uint64_t texa, int &width, int &
     else loadPalette(memory.data(), tex0, reg[TEXCLUT], own);
     Texture t(memory.data(), tex0, texa, clut);
     width = t.width; height = t.height;
-    std::vector<uint8_t> out(size_t(width) * size_t(height) * 4);
+    wide = std::min(wide, width); high = std::min(high, height);
+    std::vector<uint8_t> out(size_t(wide) * size_t(high) * 4);
     uint8_t *o = out.data();
-    for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++, o += 4) {
-            uint32_t v = t.texel(x, y);
-            o[0] = uint8_t(v); o[1] = uint8_t(v >> 8); o[2] = uint8_t(v >> 16); o[3] = uint8_t(v >> 24);
+    // Not with texel(): a level begins with a hundred textures in one picture, which was seen as a jerk
+    const Format &f = *t.b.f;
+    uint32_t palette[256];
+    for (uint32_t i = 0; t.index && i < 1u << t.index; i++) palette[i] = t.colour(i);
+    for (int y = 0; y < high; y++) {
+        const uint32_t row = t.b.row(y);
+        for (int x = 0; x < wide; x++, o += 4) {
+            const uint32_t v = load(t.m, f, t.b.at(row, x, y)), c = t.index ? palette[v] : t.colour(v);
+            o[0] = uint8_t(c); o[1] = uint8_t(c >> 8); o[2] = uint8_t(c >> 16); o[3] = uint8_t(c >> 24);
         }
+    }
     return out;
 }
 

@@ -29,8 +29,8 @@ struct Gs {
     size_t gif(const uint8_t *data, size_t quadwords);
     // The picture of a frame buffer: base in pages of 2048 words (FRAME.FBP), width in units of 64 pixels, format as in FRAME.PSM; RGBA, rows from the top
     std::vector<uint8_t> picture(int fbp, int fbw, int psm, int width, int height) const;
-    // A texture as RGBA, decoded the way TEX0 (with its palette) and TEXA say
-    std::vector<uint8_t> texture(uint64_t tex0, uint64_t texa, int &width, int &height) const;
+    // A texture as RGBA, decoded the way TEX0 (with its palette) and TEXA say. `width` and `height` are what TEX0 says; no more than `wide` by `high` of it is decoded and given
+    std::vector<uint8_t> texture(uint64_t tex0, uint64_t texa, int &width, int &height, int wide = 1024, int high = 1024) const;
     // For a renderer: called for every triangle/line/sprite before it is drawn here, with the registers in `reg`
     std::function<void(const Vertex *v, int count)> primitive;
     std::function<void(const int *rectangle)> copied;       // for a renderer: a copy inside the memory (x, y, width, height of where it comes from), instead of it when `draws` is off
