@@ -27,6 +27,7 @@
 #include "app.h"
 #include "character.h"
 #include "warp.h"
+#include "story.h"
 #include "saves.h"
 #include "settings.h"
 
@@ -264,6 +265,11 @@ void screenSize(int &w, int &h)
         SDL_GetWindowSizeInPixels(window, &w, &h);
 }
 
+void openGameMenu(GameMenu which)
+{
+    menuOpenEditor(which, which == GameMenu::CHARACTER ? 0 : warpAct()), editorWaits = false;
+}
+
 const char *const SAVE_TEXT = "Saves the game where it stands now. The one from before is kept in the folder \u201Cbefore editing\u201D beside your saved games.";
 // Once a picture: what the menu is told, and what it shows
 MenuWish menuTurn()
@@ -282,27 +288,34 @@ MenuWish menuTurn()
         fresh |= b & arrows, again = seconds() + 0.1;
     const bool both = (b & (L3 | R3)) == (L3 | R3) && b != held && fresh & (L3 | R3);
     held = b;
-    const bool toggle = std::exchange(menuKey, false) || both;
+    const unsigned shortcut = std::exchange(shortcuts, 0);
+    const bool toggle = std::exchange(menuKey, false) || both || shortcut & START;
     MenuInput in = std::exchange(mouse, MenuInput());
     MenuWish wish = MenuWish::NOTHING;
-    const bool edit = std::exchange(editorKey, false), warp = std::exchange(warpKey, false);
-    const unsigned way = menuIsOpen() ? fresh & (TRIANGLE | SQUARE) : 0;       // from any menu over the game, for who has only a controller
-    if ((way || ((edit || warp) && !menuIsOpen())) && host.on && !title.on && characterOpens(0))
-        menuOpenEditor(way ? way & TRIANGLE : warp);
+    const bool edit = std::exchange(editorKey, false), warp = std::exchange(warpKey, false) || shortcut & TRIANGLE;
+    const unsigned way = menuIsOpen() ? fresh & (TRIANGLE | SQUARE) : 0;       // from any menu over the game to the others
+    if ((way || ((edit || warp) && !menuIsOpen())) && host.on && !title.on && characterOpens(0)) {
+        const bool fromWarp = way & TRIANGLE && menuIsEditor() && menuWhich() == GameMenu::WARP;
+        openGameMenu(fromWarp ? GameMenu::STORY : way & TRIANGLE || (!way && warp) ? GameMenu::WARP : GameMenu::CHARACTER);
+    }
     else if (toggle && host.on && !title.on) {
         if (menuIsOpen())
             menuClose(), wish = MenuWish::CLOSED;
         else
             menuOpen(false);
     } else if (editorWaits && !title.on && !menuIsOpen() && characterOpens(0)) {
-        menuOpenEditor(warpNext), editorWaits = false;
+        openGameMenu(warpNext ? GameMenu::WARP : GameMenu::CHARACTER);
     } else if (menuIsOpen()) {
-        in.up = fresh & UP, in.down = fresh & DOWN, in.left = fresh & LEFT, in.right = fresh & RIGHT, in.choose = fresh & (CROSS | START), in.back = fresh & CIRCLE, in.previous = fresh & L1, in.next = fresh & R1;
+        in.up = fresh & UP, in.down = fresh & DOWN, in.left = fresh & LEFT, in.right = fresh & RIGHT, in.choose = fresh & (b & SELECT ? CROSS : CROSS | START), in.back = fresh & CIRCLE, in.previous = fresh & L1, in.next = fresh & R1;
         wish = menuInput(in, about);
-        if (const MenuChange c = menuChange(); wish == MenuWish::CHANGE && menuIsWarp()) {
+        if (const MenuChange c = menuChange(); wish != MenuWish::CHANGE)
+            ;
+        else if (menuWhich() == GameMenu::WARP) {
             if (warpChange(c.page, c.row, c.by))
                 menuClose(), wish = MenuWish::CLOSED;
-        } else if (wish == MenuWish::CHANGE)
+        } else if (menuWhich() == GameMenu::STORY)
+            storyChange(c.page, c.row);
+        else
             characterChange(c.page, c.row, c.by), about.told = SAVE_TEXT;
         if (wish == MenuWish::SAVE)
             characterSave();
@@ -312,8 +325,8 @@ MenuWish menuTurn()
         static const char *const names[] = {"Character", "Skills", "Equipment", "Magic", "Potions and gems"}, *const acts[] = {"Act 1", "Act 2", "Act 3", "Act 4", "Act 5"};
         static CharacterRow rows[20];
         for (int page = 0; page < int(std::size(names)) && menuIsEditor(); page++)
-            if (const int n = menuIsWarp() ? warpRows(page, rows, 20) : characterRows(page, rows, 20)) {
-                about.more.push_back({menuIsWarp() ? acts[page] : names[page], {}});
+            if (const int n = (menuWhich() == GameMenu::WARP ? warpRows : menuWhich() == GameMenu::STORY ? storyRows : characterRows)(page, rows, 20)) {
+                about.more.push_back({(menuWhich() == GameMenu::CHARACTER ? names : acts)[page], {}});
                 for (int k = 0; k < n; k++)
                     about.more.back().rows.push_back({rows[k].name, rows[k].value, rows[k].about});
             }
@@ -323,12 +336,13 @@ MenuWish menuTurn()
         const SDL_DisplayMode *m = hidden ? nullptr : SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
         about.rate = m ? int(std::lround(m->refresh_rate)) : 0;
         const std::vector<uint8_t> &p = menuPicture(w, h, about, another);
-        if (another || !was) {
+        if (menuIsOpen() && (another || !was)) {
             static const bool bare = getenv("BARE");        // for tests: what is behind the menu
             const auto turn = drawing();
             bare ? gpu->overlay({}, 0, 0) : gpu->overlay(p, w, h);
         }
-    } else if (was) {
+    }
+    if (was && !menuIsOpen()) {                // also when its pages went away just now
         for (unsigned &x : blocked)
             x = ~0u;
         const auto turn = drawing();
@@ -384,7 +398,7 @@ void lookAround()                           // the saved games and the controlle
     saved = savedGames(cards), about.saved.clear();
     for (const SavedGame &g : saved)
         about.saved.push_back({g.name, g.about, g.players > 1 ? "It was saved with " + std::to_string(g.players) + " players: connect as many controllers first. The keyboard is one, too, when it is a player of its own."
-                                                             : "The game starts where this one was saved, and the editor opens."});
+                                                             : "The game starts where this one was saved, and the menu opens."});
     about.saves = games ? std::to_string(games) + (games == 1 ? " saved game" : " saved games") + when : "None yet";
     if (!padNames(about.controllers))
         about.controllers = "None. Keyboard: WASD to walk, Space, K, I and L for the buttons";

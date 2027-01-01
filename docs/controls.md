@@ -29,4 +29,13 @@ These keys control the program:
 | Show or hide the performance display | F3 | F3 |
 | Change between window and full screen | Command + F, or F11 | F11 |
 
-To open the settings with a controller, push the two sticks at the same time. Then push Triangle for the Warp menu, or Square for the character editor.
+With a controller, during the game:
+
+| Function | Buttons |
+|---|---|
+| Open the [Warp](warp.md) menu | Hold Select, then push Triangle |
+| Open the [Story](story.md) menu | Open the Warp menu, then push Triangle |
+| Open the settings | Hold Select, then push Start |
+| Open the [character editor](character-editor.md) | Open the settings, then push Square |
+
+Select alone opens the inventory when you release it. Release it before you push a different button. To use a gate scroll, hold Square before you push Select.

@@ -118,6 +118,29 @@ static unsigned buttonsOf(int player, float *axes)
     return b | testButtons(player, false, axes);
 }
 
+unsigned shortcuts = 0;
+// Select and then Triangle or Start, by the same player, are for the program. So the game gets a Select that is pressed alone when it is let go; with another button held before (a gate scroll) it is the game's at once
+static unsigned withoutShortcuts(int player, unsigned b, bool menu)
+{
+    static struct { unsigned last = 0; bool waits = false, used = false; int tap = 0; } all[4];
+    auto &w = all[player & 3];
+    const unsigned fresh = b & ~w.last, ours = TRIANGLE | START;
+    w.last = b;
+    if (menu)
+        w.used = true, w.tap = 0;
+    if (fresh & SELECT && !(b & ~SELECT & ~(fresh & ours)))
+        w.waits = true, w.used = menu;
+    if (w.waits && b & SELECT) {
+        if (!menu && fresh & ours)
+            shortcuts |= fresh & ours, blocked[player & 3] |= fresh & ours, w.used = true;
+        return b & ~(SELECT | ours);
+    }
+    if (w.waits && !w.used && !b)
+        w.tap = 4;                              // reads of the game, which looks for the change. Not with a button that came later: with Square it would be a gate scroll
+    w.waits = false;
+    return w.tap ? w.tap--, b | SELECT : b;
+}
+
 bool pad(int player, uint8_t *data)
 {
     Own own;
@@ -127,6 +150,7 @@ bool pad(int player, uint8_t *data)
     float axes[4] = {}, l1 = 0, r1 = 0;
     unsigned b = buttonsOf(player, axes);
     blocked[player & 3] &= b;               // what was still held when the menu closed was not meant for the game
+    b = withoutShortcuts(player, b, menuIsOpen() || title.on);
     b &= ~blocked[player & 3];
     if (menuIsOpen() || title.on)
         b = 0, axes[0] = axes[1] = axes[2] = axes[3] = 0;

@@ -16,6 +16,9 @@ unsigned short *getLongLevelName(char *path);
 int gameCheckNoSaveZone();
 int engineTaskActive(char *name);
 int MC_Busy();
+int MC_NameToAct(char *name);
+void scriptSetGameState(char *name, int value);
+char scriptGetGameState(char *name);
 void engineAddTask(void (*task)(), int priority, char *name, int flags);
 void engineRemoveTask(void (*task)());
 
@@ -58,6 +61,23 @@ bool isHere(const char *level)
     const int n = strlen(level);
     return !strncmp(full, level, n) && (!full[n] || (full[n] == '_' && !strchr(level, '_')));
 }
+// What the doors to these places set: their scripts choose from it which doors and persons are there
+const struct { const char *level, *name; int value; } doors[] = {
+    {"islcaves_rondo", "is_level", 1}, {"islcaves_decave2", "is_level", 2}, {"islcaves_kerriel", "is_level", 3}, {"islcaves_decave1", "is_level", 4},
+    {"khathuun_katone", "kd_level", 1}, {"khathuun_kattwo", "kd_level", 2}, {"khathuun_katnn", "kd_level", 3}, {"khathuun_katne", "kd_level", 4}};
+void go(const char *level)
+{
+    // Innoruuk's lair makes no check point for who can hurt him, and the change of act clears the last one: the game would wait for ever when all die
+    if (!strcmp(level, "hate3") && curAct != 4 && scriptGetGameState((char *)"ap_gotWeapon"))
+        level = "airhub";
+    level = levelEntrance(level);
+    if (MC_NameToAct((char *)level) != curAct)          // all fires of the temple burn again, but their count would stay
+        scriptSetGameState((char *)"braziersOut", 0);
+    for (unsigned i = 0; i < sizeof doors / sizeof *doors; i++)
+        if (!strcmp(level, doors[i].level))
+            scriptSetGameState((char *)doors[i].name, doors[i].value);
+    newLevel((char *)level);
+}
 void step()
 {
     engineRemoveTask(step);
@@ -68,9 +88,11 @@ void step()
     if (recallOn || jumping || MC_Busy() || engineTaskActive((char *)"jumpgate") || engineTaskActive((char *)"deathTask") || gameCheckNoSaveZone())     // as for a gate scroll
         hudSetInfoMessage(textGetString((char *)"ErrorCannotRecall"), 180, -1, 0);
     else
-        newLevel((char *)levelEntrance(to));
+        go(to);
 }
 }
+
+int warpAct() { return curAct < 0 || curAct >= 5 ? 0 : curAct; }
 
 int warpRows(int act, CharacterRow *rows, int most)
 {
@@ -86,7 +108,7 @@ int warpRows(int act, CharacterRow *rows, int most)
         nameOf(p.parts[p.part], rows[n].name, sizeof rows[n].name);
         if (p.count > 1)
             snprintf(rows[n].value, sizeof rows[n].value, "Part %d of %d", p.part + 1, p.count);
-        strcpy(rows[n].about, isHere(p.parts[p.part]) ? "You are here."
+        strcpy(rows[n].about, isHere(p.parts[p.part]) ? "You are here. Going there again lets the place start anew, for example after a change in the story."
                               : act == curAct ? "All players go there. What you did in this act stays as it is."
                                               : "This is another act. The game then forgets your quest log, and what you did in the places of the act you leave. To keep a way back, save first, and use another save afterwards.");
     }
@@ -98,7 +120,7 @@ bool warpChange(int act, int row, int by)
     if (act >= 5 || row >= placeCount[act])
         return false;
     Place &p = places[act][row];
-    if (by || isHere(p.parts[p.part]))
+    if (by)
         return p.part = (p.part + by + p.count) % p.count, false;
     target = p.parts[p.part];
     engineAddTask(step, 0x32, (char *)"warp", 1);

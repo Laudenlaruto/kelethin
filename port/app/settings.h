@@ -48,17 +48,18 @@ struct MenuAbout {              // what the first page tells
     std::vector<MenuRow> saved = {};    // the saved games, for the start screen's "Edit Character" and "Warp"
     bool canSave = false;       // the pages in `more` have a line that saves the game
     std::string told;           // what came of it
-    std::vector<MenuPage> more = {};    // the pages of the character editor or the warp menu: what is changed there is for the program to do (MenuWish::CHANGE)
+    std::vector<MenuPage> more = {};    // the pages of a GameMenu: what is changed there is for the program to do (MenuWish::CHANGE)
     bool operator==(const MenuAbout &) const = default;
 };
+enum class GameMenu { CHARACTER, WARP, STORY };         // the menus over the running game that are not the settings: their pages are MenuAbout::more
 enum class MenuWish { NOTHING, PLAY, DISC, FOLDER, QUIT, CLOSED, CHANGE, EDIT, WARP, SAVE };      // EDIT, WARP: the saved game menuChange().row was chosen, for that menu
 struct MenuChange { int page = 0, row = 0, by = 0; };       // by: -1 left, 1 right, 0 the button
 MenuChange menuChange();        // the last one
 
 void menuOpen(bool beforeGame, int line = 0);      // line: of the first page, 1 is the disc's
-void menuOpenEditor(bool warp = false);         // the character editor over the running game: a menu of its own, with the pages of MenuAbout::more. It closes when they are gone. Or the warp menu, with its own pages there
-bool menuIsEditor();            // either of them
-bool menuIsWarp();
+void menuOpenEditor(GameMenu which = GameMenu::CHARACTER, int page = 0);         // it closes when its pages are gone
+bool menuIsEditor();            // any of them
+GameMenu menuWhich();
 void menuClose();
 bool menuIsOpen();
 MenuWish menuInput(const MenuInput &in, const MenuAbout &about);

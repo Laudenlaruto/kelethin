@@ -74,6 +74,7 @@ template <class... T> void note(const char *format, T... what)
 
 // ---------------------------------------------------------------- pads.cpp
 extern unsigned blocked[4];                 // held since the menu was closed
+extern unsigned shortcuts;                  // pressed while Select was held: TRIANGLE the warp menu, START the settings
 void sitAll();                              // the controllers that are there
 void sit(SDL_JoystickID id);                // one was connected
 void stand(SDL_JoystickID id);              // one is gone

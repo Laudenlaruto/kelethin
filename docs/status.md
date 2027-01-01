@@ -17,6 +17,7 @@ A test program completed all 63 story levels in one session. No person has compl
 - The start screen lets you select the disc image, the settings and the saved games.
 - You can change your character from the start screen: level, skills, equipment, magic powers, potions and gems. See [Character editor](character-editor.md).
 - You can go to each place of the story from a menu. See [Warp](warp.md).
+- You can set the events of the story to done or not done. See [Story](story.md).
 - You can replace game textures with your own PNG files.
 - A display can show the frame rate, late images, and if the processor or the graphics card causes a delay. Push F3.
 - You can turn off each image improvement to get the original appearance.

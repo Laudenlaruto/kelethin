@@ -140,12 +140,13 @@ void warps()
     CHECK(press(&MenuInput::choose) == MenuWish::WARP), press(&MenuInput::back), CHECK(chosen("Warp"));
     click("Edit Character"), CHECK(press(&MenuInput::choose) == MenuWish::EDIT), press(&MenuInput::back);
     CHECK(click("Saved Games") == MenuWish::FOLDER && click("Quit") == MenuWish::QUIT);
-    about.more = acts(), about.canSave = true, menuOpenEditor(true), menuPicture(W, H, about, fresh);
-    CHECK(chosen("Kelethin") && menuIsWarp() && !find("Save the game") && find("\u203A"));
+    about.more = acts(), about.canSave = true, menuOpenEditor(GameMenu::WARP), menuPicture(W, H, about, fresh);
+    CHECK(chosen("Kelethin") && menuWhich() == GameMenu::WARP && find("Triangle or I") && !find("Save the game") && find("\u203A"));
     CHECK(press(&MenuInput::choose) == MenuWish::CHANGE && menuChange().page == 0 && menuChange().row == 0 && menuChange().by == 0);
     press(&MenuInput::down), CHECK(press(&MenuInput::right) == MenuWish::CHANGE && menuChange().row == 1 && menuChange().by == 1);
     press(&MenuInput::next), CHECK(!find("Kelethin") && !find("\u203A"));
-    menuOpenEditor(), CHECK(menuIsEditor() && !menuIsWarp());
+    menuOpenEditor(), CHECK(menuIsEditor() && menuWhich() == GameMenu::CHARACTER);
+    about.more = acts(), menuOpenEditor(GameMenu::STORY, 3), menuPicture(W, H, about, fresh), CHECK(find("STORY") && !find("Save the game")), CHECK(press(&MenuInput::choose) == MenuWish::CHANGE && menuChange().page == 3);
     menuClose();
 }
 
@@ -191,7 +192,7 @@ void sizes()
         for (int p = 0; p < 5; p++, press(&MenuInput::next))
             for (int k = 0; k < (p == 1 ? 19 : 5); k++)
                 layout("editor"), press(&MenuInput::down);
-        about.more = acts(), menuOpenEditor(true), menuPicture(W, H, about, fresh);
+        about.more = acts(), menuOpenEditor(GameMenu::WARP), menuPicture(W, H, about, fresh);
         for (int k = 0; k < 16; k++)
             layout("warp"), press(&MenuInput::down);
         for (const bool before : {false, true}) {

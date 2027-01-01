@@ -14,7 +14,7 @@ Before each save, the program puts a copy of the old file into the folder `befor
 
 ## During the game
 
-Push F2, or Command + E on a Mac. With a controller, push the two sticks at the same time, then push Square. Then save your game at a pillar.
+Push F2, or Command + E on a Mac. With a controller, hold Select and push Start to open the settings, then push Square. Then save your game at a pillar.
 
 ## Pages
 

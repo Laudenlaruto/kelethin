@@ -5,7 +5,7 @@ The **Warp** menu moves all players to a different place of the story. It shows 
 ## Open the menu
 
 - From the start screen: select **Warp**, then select a saved game. The game starts, and the menu opens.
-- With a controller, during the game: push the two sticks at the same time, then push Triangle.
+- With a controller, during the game: hold Select, then push Triangle.
 - With a keyboard, during the game: push F4, or Command + T on a Mac.
 
 ## Go to a place
@@ -24,6 +24,8 @@ In the same act, you lose nothing.
 
 ## Limits
 
-- You can go to places that you did not reach in the story. The story does not move forward with you, and some persons or doors can wait for an event that did not occur.
+- You can go to places that you did not reach in the story. The story does not move forward with you, and some persons or doors can wait for an event that did not occur. Use the [Story](story.md) menu to change this.
+- To start the place where you are again, select it.
+- If you have the blessing of Planar Steel and you go to Innoruuk's Lair from a different act, you arrive in the Plane of Air. From there, use the portal.
 - In some places, for example during the fight in the Arena, the game does not let you leave. It shows "Cannot gate from here".
 - The menu does not open during a scene, a conversation or a menu of the game.
