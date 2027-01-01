@@ -43,7 +43,7 @@ jobs:
           cmake --build sdl && sudo cmake --install sdl && sudo ldconfig
       - name: Tests that need no game data
         run: |
-          mkdir -p build
+          mkdir -p build/port
           clang++ -std=c++20 -I. port/platform/test/card_test.cpp port/platform/whole.cpp -o build/card_test && build/card_test
           clang++ -std=c++20 -O2 -I. port/app/test/menu.cpp port/app/settings.cpp port/app/canvas.cpp port/app/letters.cpp -o build/menu_test && build/menu_test
           clang++ -std=c++20 -O1 $(pkg-config --cflags sdl3) -I. port/app/test/touch.cpp port/app/touch.cpp port/app/canvas.cpp port/app/letters.cpp -o build/touch_test && build/touch_test
