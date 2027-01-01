@@ -110,7 +110,6 @@ struct _drawRecord {            // as in drawaddtolist.cpp
 };
 extern _drawRecord *drawHead[2][8];
 extern _worldHeader *world;
-extern char *texturePageLoc[17];
 extern int writeBuffer, texturesAreLoading;
 extern int textureBufferStart asm("_textureBufferStartAddress_0048695C");
 
@@ -131,7 +130,7 @@ extern "C" void seeDrawing(DrawState *s)
     s->listBytes = (char *)glistp - (char *)gstart;
     s->texturesLoading = texturesAreLoading;
     s->asyncRandom = asyncRandState;
-    s->alwaysLoaded = texturePageLoc[9] ? (unsigned)(texturePageLoc[9] - gameMemory) : 0;
+    s->alwaysLoaded = texturePageLoc[LEVEL_PAGES] ? (unsigned)(texturePageLoc[LEVEL_PAGES] - gameMemory) : 0;
     s->pages = world && world->segmentCache ? (unsigned)((char *)(void *)world->segmentCache - gameMemory) : 0;
     s->random = eRandState, s->syncRandom = syncRandState;
     s->texturePlace = textureBufferStart;
@@ -309,10 +308,10 @@ extern "C" void flightSize(int *cells, long *bytes)
 }
 
 // Is this one of the level's own textures, which it loads by places? There are gigabytes of those
-extern int texturePageBlock[17];
+extern int texturePageBlock[PAGE_SLOTS];
 extern "C" bool ofTheGround(const void *texture)
 {
-    for (int i = 0; world && i < 17; i++) {
+    for (int i = 0; world && i < PAGE_SLOTS; i++) {
         const int page = texturePageBlock[i];
         const char *p = texturePageLoc[i], *t = (const char *)texture;
         if (p && page >= world->firstPage && page <= world->lastPage && t >= p && t < p + world->pages[page - world->firstPage].size)

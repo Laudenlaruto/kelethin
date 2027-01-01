@@ -954,10 +954,17 @@ void Camera::doNormalCam()
     } else {
         dist = zoomDist;
     }
+#ifdef FAYDARK_PC
+    const float pulled = dist - minF(dist, this->zoomDist);
+#endif
     eye.x = pos.x - dist * worldCameraMatrix.m[2];
     eye.y = pos.y - dist * worldCameraMatrix.m[5];
     eye.z = pos.z - dist * worldCameraMatrix.m[8];
     BuildMatrix(eye.x, eye.y, eye.z, 0);
+#ifdef FAYDARK_PC
+    extern float cameraPulled;          // main/worldInitWorld
+    cameraPulled = pulled;
+#endif
     if (f48)
         doAutoPitch();
     f48 = 0;

@@ -582,6 +582,20 @@ void worldAllocateSegments(_worldHeader *w)
                     most = sum;
             }
         }
+#ifdef FAYDARK_PC
+        bool hostOn();                          // port/platform/host.cpp: seven by seven then (main/texprocessload.cpp)
+        for (int y = 0; hostOn() && y < 94; y++) {
+            for (int x = 0; x < 94; x++) {
+                int sum = 0;
+                for (int i = 0; i < 49; i++)
+                    sum += getSegmentBlocks(w, x + i % 7, y + i / 7);
+                if (sum > most)
+                    most = sum;
+            }
+        }
+        if (most > 254)                         // their numbers are bytes, and 255 ends a list
+            most = 254;
+#endif
         w->segmentBlocks = most;
         w->segmentCache = memAlloc(most << 17, "segment cache");
     }
@@ -2051,8 +2065,14 @@ void worldPrecacheWorld(_worldHeader *w, Matrix34 *cam)
 // 1800.0 only after the first call, ours the other way round (a local for 1.0 or for only one of the planes is worse).
 // Takes the camera (position and orientation) and builds the view matrices of the world, of the characters and of the
 // world's own objects (scaled by 4) from it.
+#ifdef FAYDARK_PC
+float cameraPulled;             // how much further back the camera stands than the game wants it (main/camera.cpp)
+#endif
 void worldSetViewMatricies(Point3 *pos, Matrix34 *cam)
 {
+#ifdef FAYDARK_PC
+    cameraPulled = 0;
+#endif
     worldCameraPos = *pos;
     Matrix34 m = *cam;
     matTrans(&m, -pos->x, -pos->y, -pos->z);
@@ -2072,6 +2092,11 @@ void worldSetViewMatricies(Point3 *pos, Matrix34 *cam)
 // The point the view is centered on: 600 units along the camera's view direction.
 void worldSetViewCenter()
 {
+#ifdef FAYDARK_PC
+    // Where it would be with the game's own distance: around it the ground is loaded and the monsters wake up
+    worldViewCenter = worldCameraPos + Point3(worldCameraMatrix.m[2], worldCameraMatrix.m[5], worldCameraMatrix.m[8]) * (600.0f + cameraPulled);
+    return;
+#endif
     worldViewCenter = worldCameraPos + Point3(worldCameraMatrix.m[2], worldCameraMatrix.m[5], worldCameraMatrix.m[8]) * 600.0f;
 }
 

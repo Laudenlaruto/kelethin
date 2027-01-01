@@ -143,7 +143,17 @@ struct _worldHeader {
 };
 
 extern char texturePageTable[0x9C40];   // slot in texturePageLoc of each texture page, or -1
-extern char *texturePageLoc[17];        // where each loaded page lives; the first nine slots belong to the level's own pages
+#ifdef FAYDARK_PC
+// A picture that is wider, or a camera that stands further away, sees more of the ground than nine pages: forty-nine, in tables of their own (main/texprocessload.cpp)
+enum { LEVEL_PAGES = 49, PAGE_SLOTS = LEVEL_PAGES + 8 };
+#define texturePageLoc nearPageLoc
+#define texturePageSegLoc nearPageSegLoc
+#define texturePageBlock nearPageBlock
+#define loadKillList nearKillList
+#else
+enum { LEVEL_PAGES = 9, PAGE_SLOTS = 17 };
+#endif
+extern char *texturePageLoc[PAGE_SLOTS];        // where each loaded page lives; the first slots belong to the level's own pages, the last eight to those that are always there
 void texClearAlwaysLoadedPages();
 
 struct AlwaysLoadedPage {

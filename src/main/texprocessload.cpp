@@ -16,8 +16,8 @@ extern int loadSegmentsLoaded;
 extern signed char loadKillList[];      // the slots whose pages go
 extern int loadKillListSize;
 extern char segmentUsed[256];
-extern unsigned char texturePageSegLoc[17][128];    // the segments (0x20000 bytes each) of every slot, ended by 0xFF
-extern int texturePageBlock[17];        // the page in each slot, or -1
+extern unsigned char texturePageSegLoc[PAGE_SLOTS][128];    // the segments (0x20000 bytes each) of every slot, ended by 0xFF
+extern int texturePageBlock[PAGE_SLOTS];        // the page in each slot, or -1
 extern char engineCurrentLevelName[];
 extern int decompressThreadid;
 extern volatile int decodeQHead;
@@ -53,6 +53,12 @@ static inline int pageAt(int n)
 }
 
 #ifdef FAYDARK_PC
+char *texturePageLoc[PAGE_SLOTS];
+unsigned char texturePageSegLoc[PAGE_SLOTS][128];
+int texturePageBlock[PAGE_SLOTS];
+signed char loadKillList[LEVEL_PAGES];
+bool hostOn();                          // port/platform/host.cpp
+
 // The PS2 takes one step in a picture, as its disc is slow: a page comes in pieces of 128 KB, and a part of the level that comes into sight can stay empty for seconds.
 extern bool hostHasTime(int of, int thousandths);       // port/platform/host.cpp; false for tests, which count pictures
 void cdProcess();
@@ -79,48 +85,56 @@ void texProcessLoad(int page)
             return;
         int gx = (int)floorf(at.x / world->segmentSize) + 50;
         int gy = (int)floorf(at.y / world->segmentSize) + 50;
-        int want[9];
+        int want[LEVEL_PAGES];
+        memset(want, 0, sizeof(want));
+        int across = 3, left = gx - 1, top = gy - 1;        // the cells around the view: three by three
+#ifdef FAYDARK_PC
+        if (hostOn())                   // seven by seven: from the greatest distance the corners of a wide picture show what is three cells away
+            across = 7, left -= 2, top -= 2;
+#endif
         if (page == -1) {
-            for (int j = 0; j < 3; j++) {
-                for (int i = 0; i < 3; i++)
-                    want[j * 3 + i] = pageAt((gy + j - 1) * 100 + gx + i - 1);
+            for (int j = 0; j < across; j++) {
+                for (int i = 0; i < across; i++)
+                    want[j * across + i] = pageAt((top + j) * 100 + left + i);
             }
-        } else {
-            memset(want, 0, sizeof(want));
+        } else
             want[0] = page;
-        }
-        char used[9];
+        char used[LEVEL_PAGES];
         memset(used, 0, sizeof(used));
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < LEVEL_PAGES; i++) {
             if (texturePageBlock[i] == -1)
                 continue;
             int k;
-            for (k = 0; k < 9; k++) {
+            for (k = 0; k < LEVEL_PAGES; k++) {
                 if (texturePageBlock[i] == want[k])
                     break;
             }
-            if (k < 9)
+            if (k < LEVEL_PAGES)
                 used[i] = 1;
         }
         int best = -1;
         float nearest = 1e10f;
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < LEVEL_PAGES; i++) {
             int p = want[i];
             int k;
-            for (k = 0; k < 9; k++) {
+            for (k = 0; k < LEVEL_PAGES; k++) {
                 if (p == texturePageBlock[k])
                     break;
             }
-            if (k < 9)
+            if (k < LEVEL_PAGES)
                 continue;
             if (p < world->firstPage || p > world->lastPage)
                 continue;
             if (world->pages[p - world->firstPage].size == 0)
                 continue;
             float d;
-            if (i < 9) {
-                float x = (gx + i % 3 - 51 + 0.5f) * world->segmentSize - at.x;
-                float y = (gx + i / 3 - 51 + 0.5f) * world->segmentSize - at.y;
+            if (i < LEVEL_PAGES) {
+                float x = (left + i % across - 50 + 0.5f) * world->segmentSize - at.x;
+#ifdef FAYDARK_PC
+                float y = ((hostOn() ? top : left) + i / across - 50 + 0.5f) * world->segmentSize - at.y;
+#else
+                float y = (left + i / across - 50 + 0.5f) * world->segmentSize - at.y;
+#endif
                 d = x * x + y * y;
             } else
                 d = 0.0f;
@@ -141,11 +155,11 @@ void texProcessLoad(int page)
             loadSlot = -1;
             while (free < need || loadSlot == -1) {
                 int i;
-                for (i = 0; i < 9; i++) {
+                for (i = 0; i < LEVEL_PAGES; i++) {
                     if (!used[i])
                         break;
                 }
-                if (i == 9)
+                if (i == LEVEL_PAGES)
                     return;
                 used[i] = 1;
                 if (texturePageBlock[i] != -1 && texturePageTable[texturePageBlock[i]] != -1) {

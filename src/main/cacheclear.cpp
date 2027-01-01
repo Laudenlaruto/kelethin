@@ -311,8 +311,8 @@ void texLoadAlwaysLoadedPages(void)
         size = (size + 0x7FF) & -0x800;
         char *data = (char *)memAlloc(size, (char *)D_00463620);
         alwaysLoadedPage[i].data = data;
-        texturePageTable[page] = i + 9;
-        texturePageLoc[i + 9] = data;
+        texturePageTable[page] = i + LEVEL_PAGES;
+        texturePageLoc[i + LEVEL_PAGES] = data;
         sprintf(name, D_00484100, engineCurrentLevelName);
         cdLoad(name, data, size, world->pages[page - world->firstPage].offset);
         unsigned char map[256];
@@ -370,8 +370,8 @@ extern char texturesAreDecompressing;
 extern char loadInProgress;
 extern int decompressThreadid;
 extern unsigned char segmentUsed[256];
-extern unsigned char texturePageSegLoc[17][128];
-extern int texturePageBlock[17];
+extern unsigned char texturePageSegLoc[PAGE_SLOTS][128];
+extern int texturePageBlock[PAGE_SLOTS];
 extern "C" int TerminateThread(int thread);
 extern "C" int StartThread(int thread, void *arg);
 void textureInternalInit(void);
@@ -398,7 +398,7 @@ void textureClear(void)
     uncompSpin = 0;
     for (int i = 0; i < 0x9C40; i++)
         texturePageTable[i] = 0xFF;
-    for (int i = 0; i < 17; i++) {
+    for (int i = 0; i < PAGE_SLOTS; i++) {
         texturePageBlock[i] = -1;
         for (int j = 127; j >= 0; j--)
             texturePageSegLoc[i][j] = 0xFF;
@@ -455,7 +455,7 @@ void textureInternalInit(void)
     uncompSpin = 0;
     for (int i = 0; i < 0x9C40; i++)
         texturePageTable[i] = 0xFF;
-    for (int i = 0; i < 17; i++) {
+    for (int i = 0; i < PAGE_SLOTS; i++) {
         texturePageBlock[i] = -1;
         for (int j = 127; j >= 0; j--)
             texturePageSegLoc[i][j] = 0xFF;
@@ -1397,7 +1397,7 @@ int vqDecompress(_texture *t, int page)
                     at >>= 3;
                     int slot = texturePageTable[page];
                     unsigned char *p;
-                    if (slot < 9)
+                    if (slot < LEVEL_PAGES)
                         p = (unsigned char *)(void *)world->segmentCache + (texturePageSegLoc[slot][at >> 17] << 17) + (at & 0x1FFFF);
                     else
                         p = (unsigned char *)texturePageLoc[slot] + at;
