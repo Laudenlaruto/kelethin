@@ -22,6 +22,7 @@ int playerGetSkillRank(int p, int skill);
 void playerSetSkillRank(int p, int skill, int rank);
 void playerRecomputeAbilityModifiers();
 void playerRecomputeWeight(int p);
+int playerGetPotionsLeft(int p, int energy);
 void inventorySwitchDualWield(int p, item::description *d);
 void resetPlayerAnimations(int p);
 void engineAddTask(void (*task)(), int priority, char *name, int flags);
@@ -29,7 +30,7 @@ void engineRemoveTask(void (*task)());
 
 namespace {
 int who = 0;                                    // the player who is changed
-const char *said = "";                          // why the last change did not happen, in the equipment's row saidOf
+const char *said = "";                          // why the last change did not happen, on the page and in the row of saidOf
 int saidOf = -1;
 const int MOST_LEVEL = 50, MOST_RANK = 20, MOST_POINTS = 200;     // (a byte holds the attribute points, and every level earned adds to them)
 
@@ -191,21 +192,50 @@ void look(int p, int place)
             fits[at] = e, level[at] = l;
         }
 }
-// What is special about it, in words. By the numbers that item::create() gives; what an item asks for (14 to 19, 39, 40) decides what is listed at all
-void powers(item::description *d, char *to, int room)
+// ---------------------------------------------------------------- magic powers: an item has room for four
+enum { PLAIN, PERCENT, PAIR, BURST, CLOUD };    // what the three numbers are: one; one in percent; from, to; chance, from, to; chance, size
+enum { ON_WEAPON = 1, ON_ARMOR = 2, ON_JEWEL = 4, ON_ALL = 7 };
+struct Power { short type; const char *name; short low, high; char form, on; };
+const Power allPowers[] = {
+    {21, "fire damage", 1, 200, PAIR, ON_WEAPON}, {22, "cold damage", 1, 200, PAIR, ON_WEAPON}, {24, "shock damage", 1, 200, PAIR, ON_WEAPON}, {23, "poison damage", 1, 200, PAIR, ON_WEAPON},
+    {38, "disease damage", 1, 200, PAIR, ON_WEAPON}, {25, "damage to insects", 1, 200, PAIR, ON_WEAPON}, {27, "damage to the undead", 1, 200, PERCENT, ON_WEAPON}, {35, "more damage", 1, 600, PERCENT, ON_WEAPON},
+    {29, "critical hits", 1, 50, PERCENT, ON_WEAPON}, {28, "destroys the undead", 1, 50, PERCENT, ON_WEAPON}, {26, "destroys insects", 1, 50, PERCENT, ON_WEAPON},
+    {20, "attack speed", 1, 4, PLAIN, ON_WEAPON},       // not more: the item's page in the game has a word for each
+    {31, "fire burst", 1, 200, BURST, ON_WEAPON}, {32, "frost burst", 1, 200, BURST, ON_WEAPON}, {34, "lightning burst", 1, 200, BURST, ON_WEAPON}, {33, "poison cloud", 0, 3, CLOUD, ON_WEAPON},        // (nor here)
+    {7, "strength", 1, 100, PLAIN, ON_ALL}, {8, "intelligence", 1, 100, PLAIN, ON_ALL}, {9, "dexterity", 1, 100, PLAIN, ON_ALL}, {10, "stamina", 1, 100, PLAIN, ON_ALL},
+    {5, "health", 1, 300, PLAIN, ON_ALL}, {6, "mana", 1, 300, PLAIN, ON_ALL}, {11, "health comes back faster", 1, 300, PERCENT, ON_ALL}, {12, "mana comes back faster", 1, 300, PERCENT, ON_ALL},
+    {13, "armor", 1, 200, PLAIN, ON_WEAPON | ON_JEWEL}, {13, "more armor", 1, 600, PERCENT, ON_ARMOR},
+    {0, "resist fire", 1, 70, PERCENT, ON_ALL}, {1, "resist cold", 1, 70, PERCENT, ON_ALL}, {2, "resist poison", 1, 70, PERCENT, ON_ALL}, {3, "resist disease", 1, 70, PERCENT, ON_ALL},
+    {4, "resist magic", 1, 70, PERCENT, ON_ALL}, {30, "resist stun", 1, 100, PERCENT, ON_ALL}, {36, "weight", -90, -1, PERCENT, ON_ALL}, {37, "price", 1, 100, PERCENT, ON_ALL},
+};
+const int POWERS = sizeof allPowers / sizeof *allPowers;
+const Power *powerOf(item::description *d, int type)
 {
-    static const char *const words[] = {"resist fire %d", "resist cold %d", "resist poison %d", "resist disease %d", "resist magic %d", "health %d", "energy %d", "strength %d", "intelligence %d", "dexterity %d",
-        "stamina %d", "health comes back %d", "energy comes back %d", "armor %d", 0, 0, 0, 0, 0, 0, "attack speed %d", "fire damage %d to %d", "cold damage %d to %d", "poison damage %d to %d",
-        "shock damage %d to %d", "damage to insects %d to %d", "destroys insects %d", "damage to the undead %d", "destroys the undead %d", "critical hits %d", "resist stun %d", "fire burst %d, %d to %d",
-        "frost burst %d, %d to %d", "poison burst %d, %d", "lightning burst %d, %d to %d", "more damage %d", "weight %d", "price %d", "disease damage %d to %d"};
+    for (int i = 0; i < POWERS; i++)
+        if (allPowers[i].type == type && allPowers[i].on & 1 << d->entry->category)
+            return &allPowers[i];
+    return 0;
+}
+void strengthOf(const Power *p, const item::attribute &a, char *to, int room)
+{
+    if (p->form == PAIR)
+        snprintf(to, room, "%d to %d", a.value, a.v1);
+    else if (p->form == BURST)
+        snprintf(to, room, "%d to %d, in %d %% of the hits", a.v1, a.v2, a.value);
+    else if (p->form == CLOUD)
+        snprintf(to, room, "%d, in %d %% of the hits", a.v1, a.value);
+    else
+        snprintf(to, room, p->form == PERCENT ? "%d %%" : "%d", a.value);
+}
+void powers(item::description *d, char *to, int room)   // (what an item asks for, 14 to 19, 39 and 40, is not told: it decides what is listed at all)
+{
     int n = 0;
     to[0] = 0;
-    for (int i = 0; i < 4; i++) {
-        const item::attribute &a = d->attributes[i];
-        if (a.type < 0 || a.type >= int(sizeof words / sizeof *words) || !words[a.type] || n > room - 60)
-            continue;
-        n += snprintf(to + n, room - n, ", "), n += snprintf(to + n, room - n, words[a.type], a.value, a.v1, a.v2);
-    }
+    for (int i = 0; i < 4 && n < room - 80; i++)
+        if (const Power *p = powerOf(d, d->attributes[i].type)) {
+            n += snprintf(to + n, room - n, ", %s ", p->name);
+            strengthOf(p, d->attributes[i], to + n, room - n), n += strlen(to + n);
+        }
 }
 void describe(item::description *d, char *to, int room)
 {
@@ -273,6 +303,113 @@ void putOn(int p, int place)
     seen = -1;
 }
 
+int magicOn = 0;                                // the place whose item is changed
+void newPower(item::attribute &a, const Power *p, int strength)
+{
+    const bool burst = p->form >= BURST;
+    a.type = p->type, a.value = burst ? 10 : strength, a.v1 = a.v2 = 0;
+    if (burst)
+        a.v1 = strength;
+    if (p->form == PAIR || p->form == BURST)
+        (burst ? a.v2 : a.v1) = strength + strength / 4 + 1;
+}
+void changePower(item::attribute &a, const Power *p, int by)
+{
+    const int now = p->form >= BURST ? a.v1 : a.value;
+    if (by > 0 ? now >= p->high : now <= p->low)            // what the game gave may be beyond: it stays
+        return;
+    by = within(now, p->high >= 300 ? by * 5 : by, p->low, p->high > now ? p->high : now) - now;
+    if (p->form < BURST)
+        a.value += by;
+    if (p->form == PAIR)
+        a.v2 = 0;                               // no end, when it came from a spell
+    if (p->form >= PAIR)
+        a.v1 += by;
+    if (p->form == BURST)
+        a.v2 += by;
+}
+void nextWorn(PlayerGold *g, int by)
+{
+    for (int n = 0; n < PLACES; n++)
+        if (magicOn = (magicOn + by + PLACES) % PLACES, worn(g, magicOn))
+            break;
+}
+// More than 100 % in all would count as health, and the game does not expect that
+bool resistsAll(PlayerGold *g, int type, int more) { return type < 5 && g->creature->resist[type] * 100 + more > 100.5f; }
+void changeMagic(PlayerGold *g, int row, int by)
+{
+    item::description *d = worn(g, magicOn);
+    if (!row || !d)
+        return nextWorn(g, by);
+    item::attribute &a = d->attributes[(row - 1) / 2];
+    const Power *now = powerOf(d, a.type);
+    if (row % 2 == 0) {
+        if (now && by > 0 && resistsAll(g, now->type, 1))
+            said = "All that you wear already resists 100 %.";
+        else if (now)
+            changePower(a, now, by);
+        return;
+    }
+    // the next power that this kind of item can have and this one does not have yet; between the last and the first there is none at all
+    int at = now ? int(now - allPowers) : by > 0 ? -1 : POWERS;
+    for (bool free = false; !free;) {
+        at += by;
+        if (at < 0 || at >= POWERS) {
+            a.type = -1, a.value = a.v1 = a.v2 = 0;
+            return;
+        }
+        free = allPowers[at].on & 1 << d->entry->category && !resistsAll(g, allPowers[at].type, 1 + allPowers[at].high / 20);
+        for (int i = 0; i < 4; i++)
+            free = free && d->attributes[i].type != allPowers[at].type;
+    }
+    newPower(a, &allPowers[at], allPowers[at].low < 0 ? -10 : 1 + allPowers[at].high / 20);
+}
+
+// ---------------------------------------------------------------- potions
+struct Potion { const char *name; int sizes; const char *sorts[9]; };
+const Potion potions[] = {
+    {"Healing", 9, {"leshealingpotion", "smallhealpotion", "minorhealpotion", "healingpotion", "largehealpotion", "greathealpotion", "exhealingpotion", "gianthealpotion", "fullhealpotion"}},
+    {"Mana", 9, {"lesrejuvpotion", "smallrejuvpotion", "minorrejuvpotion", "rejuvpotion", "largerejuvpotion", "greatrejuvpotion", "exrejuvpotion", "giantrejuvpotion", "fullrejuvpotion"}},
+    {"To throw", 3, {"firepotion", "gaspotion", "explodingpotion"}},
+    {"To the town and back", 1, {"recallpotion"}},
+};
+const int POTIONS = sizeof potions / sizeof *potions, MOST_POTIONS = 99;
+int sort[POTIONS];
+void makePotion(int kind, item::description *d) { item::create((char *)potions[kind].sorts[sort[kind]], d, 0, 0), d->quantity = 1; }
+int countPotions(PlayerGold *g, item::description *d, int *last)
+{
+    ItemPage &page = g->pages[(int)d->entry->category];
+    int all = 0;
+    for (int i = 0; i < page.used; i++)
+        if (page.slots[i].entry == d->entry)
+            all += page.slots[i].quantity, *last = i;
+    return all;
+}
+void changePotions(int p, int row, int by)
+{
+    PlayerGold *g = &player[p];
+    const int kind = row / 2;
+    if (row % 2 == 0) {
+        sort[kind] = (sort[kind] + by + potions[kind].sizes) % potions[kind].sizes;
+        return;
+    }
+    item::description d;
+    makePotion(kind, &d);
+    const int page = d.entry->category;
+    int at = -1;
+    const int have = countPotions(g, &d, &at);
+    if (by > 0 && have < MOST_POTIONS) {
+        if (g->carry.weight + item::getWeight(&d) >= g->carry.maxWeight)
+            said = "That is too heavy: more strength, or less in the bags.";
+        else if (at >= 0)
+            g->pages[page].slots[at].quantity++;
+        else if (addItemToInventory(p, &d, 0) < 0)
+            said = "The bag is full. Sell or drop something first.";
+    } else if (by < 0 && have > 0 && --g->pages[page].slots[at].quantity <= 0)
+        removeItemFromInventory(p, at, page, 0);
+    playerRecomputeWeight(p), playerGetPotionsLeft(p, 0), playerGetPotionsLeft(p, 1);
+}
+
 // Takes off what the player may not use any more: the game would try to put it on again in every picture
 void takeOff(int p)
 {
@@ -319,7 +456,12 @@ void change(const Change &c)
         const Entry &e = trees[g->charClass][c.row];
         setRank(who, e, within(rankOf(who, e), by, 0, MOST_RANK));
         playerRecomputeAbilityModifiers(), takeOff(who);
-    } else if (c.row < PLACES) {
+    } else if (c.page == 3) {
+        changeMagic(g, c.row, by);
+        playerRecomputeWeight(who), playerRecomputeAbilityModifiers(), takeOff(who);
+    } else if (c.page == 4)
+        changePotions(who, c.row, by);
+    else if (c.row < PLACES) {
         if (looksAt != c.row || looksFor != who)
             look(who, c.row);
         if (c.by)
@@ -335,7 +477,7 @@ void step()
     waiting = 0;
     for (int i = 0; i < n && ready(); i++)
         if (changes[i].player == who)
-            said = "", saidOf = changes[i].row, change(changes[i]);
+            said = "", saidOf = changes[i].page * 32 + changes[i].row, change(changes[i]);
 }
 CharacterRow *add(CharacterRow *r, const char *name, const char *about)
 {
@@ -373,7 +515,7 @@ int characterRows(int page, CharacterRow *rows, int most)
         snprintf(rows[n].value, 128, "%d", g->level);
         add(&rows[n++], "Level", "1 to 50. A higher one brings the same points as a level that was earned. A lower one takes back those that are not spent yet.");
         static const char *const names[] = {"Strength", "Intelligence", "Dexterity", "Stamina"};
-        static const char *const abouts[] = {"Damage in close combat, and how much you can carry.", "Energy for spells and special attacks.", "Armor, and the damage of bows.", "Health."};
+        static const char *const abouts[] = {"Damage in close combat, and how much you can carry.", "Mana for spells and special attacks.", "Armor, and the damage of bows.", "Health."};
         for (int i = 0; i < 4; i++) {
             snprintf(rows[n].value, 128, g->attr[i] != g->baseAttr[i] ? "%d (%d with equipment)" : "%d", g->baseAttr[i], g->attr[i]);
             add(&rows[n++], names[i], abouts[i]);
@@ -401,7 +543,42 @@ int characterRows(int page, CharacterRow *rows, int most)
             snprintf(rows[n].value, 128, "%d", rankOf(who, *e));
             add(&rows[n++], name, text);
         }
-    } else
+    } else if (page == 3) {
+        item::description *d = worn(g, magicOn);
+        if (!d)
+            nextWorn(g, 1), d = worn(g, magicOn);
+        if (d)
+            nameOf(d, text, sizeof text);
+        snprintf(rows[n].value, 128, "%s", d ? text : "Nothing");
+        add(&rows[n++], "Item", "What you wear or hold now. The program changes this one item.");
+        for (int i = 0; d && i < 8; i++) {
+            const item::attribute &a = d->attributes[i / 2];
+            const Power *p = powerOf(d, a.type);
+            char name[20];
+            snprintf(name, sizeof name, i % 2 ? "Strength %d" : "Power %d", i / 2 + 1);
+            if (i % 2 && p)
+                strengthOf(p, a, rows[n].value, 128);
+            else
+                strcpy(rows[n].value, i % 2 ? "\u2013" : p ? p->name : a.type >= 0 ? "a requirement" : "Nothing");
+            if (rows[n].value[0] >= 'a' && rows[n].value[0] <= 'z')
+                rows[n].value[0] -= 32;
+            add(&rows[n], name, *said && saidOf == 3 * 32 + n ? said : i % 2 ? (p && p->type == 38 ? "It makes the enemy ill. The game does not look at how much." : "How much of it.") : p || a.type < 0 ? "An item has room for four, each of them once. Weapons, armor and jewels can have different ones."
+                                                                              : "The item asks for a level, an attribute or a class. Another power in its place takes that away.");
+            n++;
+        }
+    } else if (page == 4)
+        for (; n < POTIONS * 2; n++) {
+            const Potion &kind = potions[n / 2];
+            item::description d;
+            makePotion(n / 2, &d);
+            int at;
+            if (n % 2)
+                snprintf(rows[n].value, 128, "%d", countPotions(g, &d, &at));
+            else
+                nameOf(&d, rows[n].value, 128);
+            add(&rows[n], n % 2 ? "How many" : kind.name, *said && saidOf == 4 * 32 + n ? said : n % 2 ? "In your bag, up to 99." : kind.sizes > 1 ? "Left and right show the other sorts." : "The game calls it a gate scroll.");
+        }
+    else
         for (; n < PLACES; n++) {
             const bool here = looksAt == n && looksFor == who && seen >= 0;
             item::description made, *d = worn(g, n);
@@ -414,7 +591,7 @@ int characterRows(int page, CharacterRow *rows, int most)
                 nameOf(d, rows[n].value, 128), describe(d, text, sizeof text - 120);
             else
                 strcpy(rows[n].value, "Nothing");
-            const bool why = *said && saidOf == n;
+            const bool why = *said && saidOf == 2 * 32 + n;
             strcat(text, why ? " " : n == SECOND && playerGetFeatRank(who, TWO_WEAPONS) <= 0 ? " Only for who has learned to fight with two weapons." : here ? " Push Cross or Enter to put it on. What you wear now goes into the bag." : " Left and right show what you can use now.");
             if (why)
                 strcat(text, said);

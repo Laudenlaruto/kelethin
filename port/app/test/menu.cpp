@@ -94,7 +94,7 @@ void menus()
 // The pages of the running game: what is changed there is for the program to do
 std::vector<MenuPage> character()
 {
-    std::vector<MenuPage> p = {{"Character", {{"Level", "3", "How far"}, {"Gold", "500", ""}}}, {"Skills", {}}, {"Equipment", {{"Weapon", "A very long name of an axe of fire and ice", "Damage 12 to 18, fire damage 24-36."}}}};
+    std::vector<MenuPage> p = {{"Character", {{"Level", "3", "How far"}, {"Gold", "500", ""}}}, {"Skills", {}}, {"Equipment", {{"Weapon", "A very long name of an axe of fire and ice", "Damage 12 to 18, fire damage 24-36."}}}, {"Magic", {{"Power 1", "Lightning burst", "Words"}}}, {"Potions", {{"Healing", "Lesser Healing Potion", "Words"}}}};
     for (int k = 0; k < 17; k++)
         p[1].rows.push_back({"Skill number " + std::to_string(k), std::to_string(k), "What it does, in some more words. The game asks for level 20."});
     return p;
@@ -153,7 +153,7 @@ void sizes()
             menuPicture(W, H, about, fresh);
             if (before)
                 press(&MenuInput::choose);
-            for (int p = 0; p < (before ? 3 : 6); p++, press(&MenuInput::next))
+            for (int p = 0; p < (before ? 3 : 8); p++, press(&MenuInput::next))
                 for (int k = 0; k < (p == 4 ? 18 : 9); k++)
                     layout(before ? "settings" : "settings over the game"), press(&MenuInput::down);
         }

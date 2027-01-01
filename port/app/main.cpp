@@ -288,9 +288,9 @@ MenuWish menuTurn()
     }
     about.more.clear();
     if (menuIsOpen()) {
-        static const char *const names[] = {"Character", "Skills", "Equipment"};
+        static const char *const names[] = {"Character", "Skills", "Equipment", "Magic", "Potions"};
         static CharacterRow rows[20];
-        for (int page = 0; page < 3 && !title.on; page++)
+        for (int page = 0; page < int(std::size(names)) && !title.on; page++)
             if (const int n = characterRows(page, rows, 20)) {
                 about.more.push_back({names[page], {}});
                 for (int k = 0; k < n; k++)
