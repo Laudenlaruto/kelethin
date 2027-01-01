@@ -76,7 +76,10 @@ int memBiggestFreeBlock(), memTotalAllocations();
 namespace {
 SDL_Window *window;
 std::unique_ptr<render::Gpu> gpu;
-std::vector<SDL_Gamepad *> gamepads;
+// Who plays with what. A controller keeps its player: when it drops out, its seat waits for it, or for the next one that is connected, and nobody else moves.
+struct Seat { SDL_Gamepad *pad = nullptr; SDL_GUID kind = {}; std::string serial; bool lost = false; };       // lost: its controller went away while it played
+Seat seats[4];
+int keysSeat = 0;                           // the keyboard's player; -1: four controllers are there, and it does not share
 int lines = 0;                              // --height
 int rate = 0;                               // --rate: pictures a second, 0: as many as the display shows
 float timeOf = 1;                           // --time
@@ -86,7 +89,8 @@ std::string shot;
 std::vector<long> also;
 bool fast = false;
 FILE *recording = nullptr;
-struct Press { long from, to; unsigned buttons; };
+struct Press { long from, to; unsigned buttons; int pad; };      // pad: 1 to 4, a controller that only tests have; 0 the keyboard
+enum { PLUG = 1 << 24, PULL = 1 << 25 };                        // that controller is connected, disconnected
 long tour = 0;                              // --tour
 long besidePicture = -1;                    // --beside
 char beside[64];
@@ -94,6 +98,7 @@ unsigned short textNone[1];
 bool randomPaused = false;
 unsigned randomSeed = 0;                    // --random: somebody who tries everything
 std::vector<Press> presses;
+bool hidden = false;                        // --hidden
 
 // Everything the game calls runs with the PS2's arithmetic; what belongs to this machine should not.
 struct Own {
@@ -121,7 +126,7 @@ struct Own {
 enum : unsigned { L2 = 1, R2 = 2, L1 = 4, R1 = 8, TRIANGLE = 0x10, CIRCLE = 0x20, CROSS = 0x40, SQUARE = 0x80, SELECT = 0x100, L3 = 0x200, R3 = 0x400, START = 0x800, UP = 0x1000, RIGHT = 0x2000, DOWN = 0x4000, LEFT = 0x8000 };
 const std::map<std::string, unsigned> names = {{"l2", L2}, {"r2", R2}, {"l1", L1}, {"r1", R1}, {"triangle", TRIANGLE}, {"circle", CIRCLE}, {"cross", CROSS}, {"square", SQUARE}, {"select", SELECT},
                                                {"l3", L3}, {"r3", R3}, {"start", START}, {"up", UP}, {"right", RIGHT}, {"down", DOWN}, {"left", LEFT},
-                                               {"walkup", 1u << 16}, {"walkdown", 1u << 17}, {"walkleft", 1u << 18}, {"walkright", 1u << 19}};
+                                               {"walkup", 1u << 16}, {"walkdown", 1u << 17}, {"walkleft", 1u << 18}, {"walkright", 1u << 19}, {"plug", PLUG}, {"pull", PULL}};
 
 // The pictures in between are shown by a thread of their own, each at its time, while the game is at the next one already.
 struct Later {
@@ -194,11 +199,79 @@ void picked(void *, const char *const *files, int)
     asked = true;
 }
 
+void sit(SDL_JoystickID id)                 // a controller that was connected
+{
+    if (SDL_GetGamepadFromID(id) || (hidden && !SDL_IsJoystickVirtual(id)))        // tests do not take the player's
+        return;
+    SDL_Gamepad *g = SDL_OpenGamepad(id);
+    if (!g)
+        return note("a controller that cannot be opened: %s", SDL_GetError());
+    const SDL_GUID kind = SDL_GetGamepadGUIDForID(id);
+    const std::string serial = SDL_GetGamepadSerial(g) ? SDL_GetGamepadSerial(g) : "";
+    Seat *to = nullptr;
+    for (int exact = 2; exact >= 0 && !to; exact--)                                // the one that it had; one that had such a controller; the first free one
+        for (Seat &s : seats) {
+            if (to || s.pad || (chosenSettings.keys && &s == seats + keysSeat))
+                continue;
+            if (!exact || (s.lost && !memcmp(&kind, &s.kind, sizeof kind) && (exact == 1 || (!serial.empty() && s.serial == serial))))
+                to = &s;
+        }
+    if (!to) {
+        note("a fifth controller: %s", SDL_GetGamepadName(g));
+        return SDL_CloseGamepad(g);
+    }
+    *to = {g, kind, serial, false};
+    SDL_SetGamepadPlayerIndex(g, int(to - seats));                                 // its lights
+    note("player %d: %s", int(to - seats) + 1, SDL_GetGamepadName(g));
+}
+
+void seatKeys()                             // where the keyboard plays, as the settings have it
+{
+    static int had = 0;
+    if (had == chosenSettings.keys && keysSeat >= 0)
+        return;
+    had = chosenSettings.keys, keysSeat = had ? -1 : 0;
+    for (int p = 0; p < 4 && keysSeat < 0; p++)
+        if (!seats[p].pad)
+            keysSeat = p, seats[p].lost = false;
+    note("the keyboard is player %d", keysSeat + 1);
+}
+
+void pretend()                              // the controllers that only tests have (--press "100 plug2, 200 cross2")
+{
+    static SDL_JoystickID ids[5] = {};
+    static SDL_Joystick *pads[5] = {};
+    for (int n = 1; n < 5; n++) {
+        unsigned b = 0;
+        for (const Press &p : presses)
+            if (p.pad == n && pictures >= p.from && pictures < p.to)
+                b |= p.buttons;
+        if (b & PLUG && !ids[n]) {
+            SDL_VirtualJoystickDesc d;
+            SDL_INIT_INTERFACE(&d);
+            d.type = SDL_JOYSTICK_TYPE_GAMEPAD, d.naxes = SDL_GAMEPAD_AXIS_COUNT, d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT, d.name = "Pretended controller";
+            ids[n] = SDL_AttachVirtualJoystick(&d), pads[n] = SDL_OpenJoystick(ids[n]);
+        }
+        if (b & PULL && ids[n])
+            SDL_CloseJoystick(pads[n]), SDL_DetachVirtualJoystick(ids[n]), ids[n] = 0, pads[n] = nullptr;
+        if (!pads[n])
+            continue;
+        static const struct { unsigned from; SDL_GamepadButton to; } buttons[] = {{CROSS, SDL_GAMEPAD_BUTTON_SOUTH}, {CIRCLE, SDL_GAMEPAD_BUTTON_EAST}, {SQUARE, SDL_GAMEPAD_BUTTON_WEST},
+            {TRIANGLE, SDL_GAMEPAD_BUTTON_NORTH}, {START, SDL_GAMEPAD_BUTTON_START}, {SELECT, SDL_GAMEPAD_BUTTON_BACK}, {UP, SDL_GAMEPAD_BUTTON_DPAD_UP}, {DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN},
+            {LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT}, {RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT}, {L1, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER}, {R1, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER}};
+        for (auto &k : buttons)
+            SDL_SetJoystickVirtualButton(pads[n], k.to, b & k.from);
+        SDL_SetJoystickVirtualAxis(pads[n], SDL_GAMEPAD_AXIS_LEFTX, b >> 19 & 1 ? 32767 : b >> 18 & 1 ? -32767 : 0);
+        SDL_SetJoystickVirtualAxis(pads[n], SDL_GAMEPAD_AXIS_LEFTY, b >> 17 & 1 ? 32767 : b >> 16 & 1 ? -32767 : 0);
+    }
+}
+
 MenuInput mouse;                            // since the last turn
 bool menuKey = false;                       // F1 was pressed
 
 void events()
 {
+    pretend();
     SDL_Event e;
     while (SDL_PollEvent(&e))
         switch (e.type) {
@@ -207,6 +280,8 @@ void events()
         case SDL_EVENT_KEY_DOWN:
             if (!e.key.repeat) {
                 const bool command = e.key.mod & SDL_KMOD_GUI;          // the Mac's own ways, beside those of other machines
+                if (!command && keysSeat >= 0 && !(e.key.key >= SDLK_F1 && e.key.key <= SDLK_F12))
+                    seats[keysSeat].lost = false;               // whoever lost the controller plays on with the keyboard
                 if (e.key.key == SDLK_F1 || (command && e.key.key == SDLK_COMMA))
                     menuKey = true;
                 if (e.key.key == SDLK_F11 || (e.key.key == SDLK_RETURN && e.key.mod & (SDL_KMOD_ALT | SDL_KMOD_GUI)) || (command && e.key.key == SDLK_F))
@@ -229,10 +304,7 @@ void events()
                 chosen = e.drop.data, asked = true;
             break;
         case SDL_EVENT_GAMEPAD_ADDED:
-            if (SDL_Gamepad *g = SDL_OpenGamepad(e.gdevice.which))
-                gamepads.push_back(g), note("controller %zu: %s", gamepads.size(), SDL_GetGamepadName(g));
-            else
-                note("a controller that cannot be opened: %s", SDL_GetError());
+            sit(e.gdevice.which);
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
             if (static int first = 3; first > 0)
@@ -241,12 +313,11 @@ void events()
         case SDL_EVENT_WINDOW_FOCUS_GAINED: note("%s", "the window is in front"); break;
         case SDL_EVENT_WINDOW_FOCUS_LOST: note("%s", "the window is behind"); break;
         case SDL_EVENT_GAMEPAD_REMOVED:
-            for (size_t i = 0; i < gamepads.size(); i++)
-                if (SDL_GetGamepadID(gamepads[i]) == e.gdevice.which) {
-                    note("controller %zu is gone", i + 1);
-                    SDL_CloseGamepad(gamepads[i]);
-                    gamepads.erase(gamepads.begin() + long(i));
-                    break;
+            for (Seat &s : seats)
+                if (s.pad && SDL_GetGamepadID(s.pad) == e.gdevice.which) {
+                    note("player %d's controller is gone", int(&s - seats) + 1);
+                    SDL_CloseGamepad(s.pad);
+                    s.pad = nullptr, s.lost = true;
                 }
             break;
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
@@ -295,7 +366,6 @@ std::string remembered;                     // the file with the name of the dis
 std::string ownFolder;                      // of the program: the player's own textures in "textures"
 
 // ---------------------------------------------------------------- the program's own menu
-bool hidden = false;                        // --hidden
 // The start screen, and the level that the game shows behind it
 struct Title {
     bool on = false;                        // from the first picture until the game begins
@@ -331,8 +401,8 @@ MenuWish menuTurn()
     unsigned b = 0;
     for (int p = 0; p < 4; p++) {
         float axes[4] = {};
-        if (p && size_t(p) >= gamepads.size())
-            break;
+        if (p != keysSeat && !seats[p].pad)
+            continue;
         b |= buttonsOf(p, axes);
         b |= (axes[3] < -0.6f ? UP : 0) | (axes[3] > 0.6f ? DOWN : 0) | (axes[2] < -0.6f ? LEFT : 0) | (axes[2] > 0.6f ? RIGHT : 0);
     }
@@ -420,9 +490,16 @@ void lookAround()                           // the saved games and the controlle
         about.lastSaved.clear();
     about.saves = games ? std::to_string(games) + (games == 1 ? " saved game" : " saved games") + when : "None yet";
     about.controllers.clear();
-    for (SDL_Gamepad *g : gamepads)
-        about.controllers += (about.controllers.empty() ? "" : ", ") + std::string(SDL_GetGamepadName(g) ? SDL_GetGamepadName(g) : "Controller");
-    if (gamepads.empty())
+    const int there = int(std::count_if(seats, seats + 4, [](const Seat &s) { return s.pad; }));
+    const bool several = there > 1 || (there && chosenSettings.keys);           // then with the players' numbers
+    for (int p = 0; p < 4; p++) {
+        const bool keys = chosenSettings.keys && keysSeat == p;
+        if (!seats[p].pad && !(keys && there))
+            continue;
+        const char *name = keys ? "Keyboard" : SDL_GetGamepadName(seats[p].pad);
+        about.controllers += (about.controllers.empty() ? "" : ", ") + (several ? std::to_string(p + 1) + " " : "") + (name ? name : "Controller");
+    }
+    if (!there)
         about.controllers = "None. Keyboard: WASD to walk, Space, K, I and L for the buttons";
 }
 
@@ -445,6 +522,7 @@ void applySettings()
     if (!settingsChanged())
         return;
     const Settings &s = chosenSettings;
+    seatKeys();
     host_camera = float(s.camera) / 100;
     volume();
     const bool full = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN;
@@ -452,8 +530,8 @@ void applySettings()
         SDL_SetWindowFullscreen(window, s.screen == 1);
     {
         const auto turn = drawing();
-        render::Gpu::Choice c = {s.smooth != 0, s.shadows != 0, s.textures ? ownFolder + "textures" : "", getenv("WRITE_TEXTURES") ? getenv("WRITE_TEXTURES") : ""};
-        const bool again = c.fineShadows != gpu->choice.fineShadows, others = c.textures != gpu->choice.textures;
+        render::Gpu::Choice c = {s.smooth != 0, s.shadows != 0, s.edges && s.lines != 1, s.textures ? ownFolder + "textures" : "", fast, getenv("WRITE_TEXTURES") ? getenv("WRITE_TEXTURES") : ""};
+        const bool again = c.fineShadows != gpu->choice.fineShadows || c.smoothEdges != gpu->choice.smoothEdges, others = c.textures != gpu->choice.textures;
         gpu->choice = c;
         if (again)
             gpu->refresh();
@@ -948,8 +1026,7 @@ void anything(int player, unsigned &b, float *axes)
 unsigned buttonsOf(int player, float *axes)
 {
     unsigned b = 0;
-    if (size_t(player) < gamepads.size()) {
-        SDL_Gamepad *g = gamepads[size_t(player)];
+    if (SDL_Gamepad *g = seats[player].pad) {
         static const struct { SDL_GamepadButton from; unsigned to; } buttons[] = {
             {SDL_GAMEPAD_BUTTON_SOUTH, CROSS}, {SDL_GAMEPAD_BUTTON_EAST, CIRCLE}, {SDL_GAMEPAD_BUTTON_WEST, SQUARE}, {SDL_GAMEPAD_BUTTON_NORTH, TRIANGLE}, {SDL_GAMEPAD_BUTTON_BACK, SELECT},
             {SDL_GAMEPAD_BUTTON_START, START}, {SDL_GAMEPAD_BUTTON_LEFT_STICK, L3}, {SDL_GAMEPAD_BUTTON_RIGHT_STICK, R3}, {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, L1},
@@ -965,7 +1042,7 @@ unsigned buttonsOf(int player, float *axes)
         if (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 8000)
             b |= R2;
     }
-    if (player == 0) {                      // the keyboard plays with the first player
+    if (player == keysSeat) {
         const bool *k = SDL_GetKeyboardState(nullptr);
         static const struct { SDL_Scancode from; unsigned to; } keys[] = {
             {SDL_SCANCODE_SPACE, CROSS}, {SDL_SCANCODE_J, CROSS}, {SDL_SCANCODE_L, CIRCLE}, {SDL_SCANCODE_ESCAPE, CIRCLE}, {SDL_SCANCODE_K, SQUARE}, {SDL_SCANCODE_I, TRIANGLE}, {SDL_SCANCODE_TAB, SELECT},
@@ -975,7 +1052,7 @@ unsigned buttonsOf(int player, float *axes)
             if (k[key.from] && !(SDL_GetModState() & SDL_KMOD_GUI) && !(key.from == SDL_SCANCODE_RETURN && SDL_GetModState() & SDL_KMOD_ALT))         // shortcuts are not for the game
                 b |= key.to;
         for (const Press &p : presses)
-            if (!(title.on && titleUntil) && pictures >= p.from && pictures < p.to)
+            if (!p.pad && !(title.on && titleUntil) && pictures >= p.from && pictures < p.to)
                 b |= p.buttons;
         const float x = float(k[SDL_SCANCODE_D] || b >> 19 & 1) - float(k[SDL_SCANCODE_A] || b >> 18 & 1), y = float(k[SDL_SCANCODE_S] || b >> 17 & 1) - float(k[SDL_SCANCODE_W] || b >> 16 & 1);
         const float both = x != 0 && y != 0 ? 0.7071f : 1;
@@ -994,7 +1071,8 @@ unsigned buttonsOf(int player, float *axes)
 bool pad(int player, uint8_t *data)
 {
     Own own;
-    if (player && size_t(player) >= gamepads.size() && !(randomSeed && player < host_players))
+    // The keyboard is always there; but when the controller beside it drops out, the game says so and waits, until somebody takes the keyboard instead
+    if (!seats[player].pad && !(player == keysSeat && !seats[player].lost) && !(randomSeed && player < host_players))
         return false;
     float axes[4] = {}, l1 = 0, r1 = 0;
     unsigned b = buttonsOf(player, axes);
@@ -1015,14 +1093,20 @@ bool pad(int player, uint8_t *data)
 void rumble(int player, int small, int big)
 {
     Own own;
-    if (chosenSettings.rumble && !title.on && size_t(player) < gamepads.size())
-        SDL_RumbleGamepad(gamepads[size_t(player)], Uint16(big * 257), small ? 0x8000 : 0, 500);
+    if (chosenSettings.rumble && !title.on && seats[player].pad)
+        SDL_RumbleGamepad(seats[player].pad, Uint16(big * 257), small ? 0x8000 : 0, 500);
 }
 
 void show(int fresh, int red, int green, int blue, bool black)
 {
     Own own;
     render::Look look;
+    if (static const double late = getenv("LATE") ? atof(getenv("LATE")) / 1000 : 0; late > 0) {        // for tests: every picture that came later than so many milliseconds after the one before
+        static double last = 0;
+        if (const double now = seconds(); last && now - last > late)
+            printf("late: picture %ld after %.0f ms\n", pictures, (now - last) * 1000);
+        last = seconds();
+    }
     look.red = black ? 0 : float(red) / 128, look.green = black ? 0 : float(green) / 128, look.blue = black ? 0 : float(blue) / 128;
     look.fresh = float(fresh) / 128;
     // The game makes 60 pictures a second and counts on it; a faster display gets others in between, drawn from the last two.
@@ -1154,13 +1238,16 @@ void parsePresses(const char *text)
         if (sscanf(p, " %ld %31[a-z0-9]%n", &from, name, &used) < 2)
             break;
         p += used;
+        int pad = 0;                                            // "cross2": on the second of the controllers that only tests have; "plug2", "pull2"
+        if (const size_t l = strlen(name); l > 1 && !names.count(name) && name[l - 1] >= '1' && name[l - 1] <= '4')
+            pad = name[l - 1] - '0', name[l - 1] = 0;
         if (sscanf(p, " %ld%n", &length, &used) == 1)
             p += used;
         auto n = names.find(name);
         if (n == names.end())
             fprintf(stderr, "no button \"%s\"\n", name);
         else
-            presses.push_back({from, from + length, n->second});
+            presses.push_back({from, from + length, n->second, pad});
         while (*p == ',' || *p == ' ')
             p++;
     }
@@ -1222,7 +1309,8 @@ int main(int argc, char **argv)
             arguments.push_back(argv[given]);
     }
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");          // whether the window is in front is not always known rightly
-    if (!SDL_Init(SDL_INIT_VIDEO | (hidden ? 0 : SDL_INIT_GAMEPAD) | SDL_INIT_AUDIO))
+    const bool pretends = std::any_of(presses.begin(), presses.end(), [](const Press &p) { return p.pad; });
+    if (!SDL_Init(SDL_INIT_VIDEO | (hidden && !pretends ? 0 : SDL_INIT_GAMEPAD) | SDL_INIT_AUDIO))
         return fprintf(stderr, "SDL: %s\n", SDL_GetError()), 1;
     window = SDL_CreateWindow("Champions of Norrath", w, h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (full ? SDL_WINDOW_FULLSCREEN : 0) | (hidden ? SDL_WINDOW_HIDDEN : 0));
     if (!window)
@@ -1233,6 +1321,12 @@ int main(int argc, char **argv)
     SDL_CreateDirectory(ownFolder.c_str());
     remembered = ownFolder + "disc.txt";
     settingsLoad(ownFolder + "settings.txt");
+    int found = 0;                                           // those that are there already come before the keyboard, when that is a player of its own
+    if (SDL_JoystickID *ids = SDL_GetGamepads(&found)) {
+        for (int i = 0; i < found; i++)
+            sit(ids[i]);
+        SDL_free(ids);
+    }
     noted = fopen((ownFolder + "log.txt").c_str(), "w");
     if (noted && !hidden && !isatty(2))         // started without a terminal: where a crash happened goes there, too
         dup2(fileno(noted), 2);
@@ -1320,6 +1414,33 @@ int main(int argc, char **argv)
             const float dx = v[3] - v[0], dy = v[4] - v[1], dz = v[5] - v[2], l = std::sqrt(dx * dx + dy * dy + dz * dz);
             eye[0] = v[0], eye[1] = v[1], eye[2] = v[2], toward[0] = dx / l, toward[1] = dy / l, toward[2] = dz / l;
             hudNoDraw = 1;
+            return true;
+        };
+    }
+    if (getenv("WRITE_OBJECTS"))                // with WRITE_TEXTURES: without those of the ground and the walls
+        gpu->unwritten = [](const uint8_t *t) { return ofTheGround(t); };
+    if (getenv("FLY")) {                        // over the whole level, as high as this says, 16 pictures at every place, straight down and aslant; with WRITE_TEXTURES it collects them
+        static const float high = float(atof(getenv("FLY")));
+        host_view = [](float *eye, float *toward) {
+            static long begun = 0;
+            if (pictures < 700 || coreLoadingScreenRunning)
+                return false;
+            if (!begun) {
+                int cells;
+                long bytes;
+                flightSize(&cells, &bytes);
+                printf("%d cells, %ld bytes of textures\n", cells, bytes);
+            }
+            begun = begun ? begun : pictures;
+            const long n = (pictures - begun) / 16;
+            if (!flight(n / 2, 4, eye)) {
+                printf("flown over %ld places in %ld pictures\n", n / 2, pictures - begun);
+                leave(0);
+            }
+            hudNoDraw = 1;
+            eye[1] -= n % 2 ? high * 0.8f : high * 0.05f, eye[2] += high;
+            const float y = n % 2 ? 0.625f : 0.05f, l = std::sqrt(y * y + 1);
+            toward[0] = 0, toward[1] = y / l, toward[2] = -1 / l;
             return true;
         };
     }

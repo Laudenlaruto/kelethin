@@ -12,10 +12,12 @@ struct Settings {
     int rate = 0;               // pictures a second: 0 as many as the display shows, 60 only the game's own
     int smooth = 1;             // the textures of the interface: 0 as on the PS2, 1 smooth
     int shadows = 1;            // 0 as on the PS2 (128 x 128), 1 fine
+    int edges = 1;              // of everything that is drawn: 0 jagged as on the PS2, 1 smooth
     int textures = 1;           // the player's own textures, when there are some
     int camera = 100;           // its distance in percent
     int blur = 1;               // the trails that some blows and changes of scene leave
     int rumble = 1;
+    int keys = 0;               // the keyboard: 0 plays with the first player, 1 is a player of its own
     int volume = 100;
     int start = 1;              // the screen before the game: 0 straight into the game
 };

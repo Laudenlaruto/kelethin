@@ -18,20 +18,23 @@ HERE = Path(__file__).resolve().parent
 HEADER = HERE / "shaders_spirv.h"
 NIGHT_HEADER = HERE / "shaders_night_metal.h"
 NIGHT = ["night_bake.frag", "night_fields.frag", "night_scene.frag", "night_dot.vert", "night_dot.frag", "night_bloom.frag", "night_show.frag"]
-NAMES = ["draw.vert", "draw.frag", "show.vert", "show.frag"] + NIGHT
+NAMES = ["draw.vert", "draw.frag", "draw_each.frag", "show.vert", "show.frag"] + NIGHT
+
+
+MADE = {"draw_each.frag": ("draw.frag", "-DPART=sample")}      # the same text, compiled in another way
 
 
 def mark(names=NAMES) -> str:
     h = hashlib.sha256()
     for n in names:
-        h.update(n.encode() + b"\0" + (HERE / "shaders" / n).read_bytes() + b"\0")
+        h.update(n.encode() + b"\0" + (HERE / "shaders" / MADE.get(n, (n,))[0]).read_bytes() + b"".join(x.encode() for x in MADE.get(n, (n,))[1:]) + b"\0")
     return h.hexdigest()[:16]
 
 
 def compiled(name: str) -> tuple:
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "out.spv"
-        p = subprocess.run(["glslangValidator", "-V", "--target-env", "vulkan1.0", "-g0", "-o", str(out), str(HERE / "shaders" / name)], capture_output=True, text=True)
+        p = subprocess.run(["glslangValidator", "-V", "--target-env", "vulkan1.0", "-g0", *MADE.get(name, (name,))[1:], "-o", str(out), str(HERE / "shaders" / MADE.get(name, (name,))[0])], capture_output=True, text=True)
         if p.returncode:
             sys.exit(p.stdout + p.stderr)
         if shutil.which("spirv-val"):

@@ -102,10 +102,18 @@ Behind the start screen the game itself shows Kelethin: once it is set up, and b
 the level without players, and brings the memory back when somebody wants to play, so the game begins as if nothing had been. While it loads, `hostLoads()` keeps the menu going. The image of another disc starts
 the program anew. Without a level (`BG/DATA/kelethin.gob` is not there, or the program ended twice while it was shown: `trying.txt` counts that, delete it for another try) only the night is there. With `--saves` nothing is written to the user's own folder.
 For tests: `TITLE_UNTIL=300` plays at that picture, and `--press` and the numbers of the pictures count from the game's first one on; `TITLE_CUT=1` leaves without fading, also in the middle of loading; `STATE=50` prints
-random numbers, memory and level every 50 pictures, `GAPS=33` every time that the menu did not answer for so many milliseconds, `FLAMES=100` what the night is told; `BARE=1` leaves the menu out; `CHOOSE=file` is the image that is chosen.
+random numbers, memory and level every 50 pictures, `LATE=25` every picture that came more than so many milliseconds after the one before, `GAPS=33` every time that the menu did not answer for so many milliseconds, `FLAMES=100` what the night is told; `BARE=1` leaves the menu out; `CHOOSE=file` is the image that is chosen.
+
+Edges are smooth through four measuring points in a pixel (`Gpu::Choice::smoothEdges`); where a texture has holes, it is read at each of them (`draw_each.frag`). Behind the start screen they are not:
+the night needs the depths, which SDL cannot make plain again.
+
+Controllers: each keeps its player (`seats` in `pc/app/main.cpp`). One that drops out leaves its seat free, for itself or the next that comes, and the game waits with its message. The keyboard plays with
+the first player or, as the settings have it, is a player of its own. Tests pretend to have controllers: `--press "5 plug1, 5 plug2, 900 walkleft2 100, 1200 pull2, 1500 plug2"`.
 
 Own textures: started with `WRITE_TEXTURES=folder`, the program writes every texture that it draws into the folder, named by size and contents (`128x128-0a8ed914d3654587.png`). A picture of the
-same name in `textures`, of any size, takes its place. The game's own textures do not go into the project or into anything that is passed on.
+same name in `textures`, of any size, takes its place. The game's own textures do not go into the project or into anything that is passed on. They are read beside the game, which shows its own until then. `WRITE_OBJECTS=1` leaves out the ground and the walls: those of all levels are 4.8 GB on the disc.
+`pc/textures/make.sh` makes larger ones of what was written, with Real-ESRGAN (which everybody has to get for himself), and `pc/textures/mix.cpp` takes only the fine detail of its pictures, so that
+colours, shapes and transparency stay the game's. `FLY=400` flies over a whole level, for collecting.
 
 ```bash
 pc/app/everything.sh "path/to/the image.iso" 1500 7 2    # random buttons in every level: 1500 pictures, random number 7, 2 players. PROGRAM=build/pc-address/champions: with memory checks

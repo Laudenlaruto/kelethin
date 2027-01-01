@@ -121,17 +121,9 @@ int RemoveIntcHandler(int cause, int)
     return 0;
 }
 
-// ---------------------------------------------------------------- controllers: up to four, the ones behind the second on a multitap at the first port
-static int players()
-{
-    uint8_t data[32];
-    int n = 0;
-    for (int i = 0; i < 4 && host.pad; i++)
-        n = host.pad(i, data) ? i + 1 : n;
-    return n;
-}
-int scePadGetSlotMax(int port) { return port == 0 && host.on && players() > 2 ? 4 : 1; }
-static int playerAt(int port, int slot) { return scePadGetSlotMax(0) == 4 ? (port ? -1 : slot) : slot ? -1 : port; }
+// ---------------------------------------------------------------- controllers: four places at the first port, always (padProcess() in src/main/padinit.cpp); memory cards see none of that
+int scePadGetSlotMax(int) { return 1; }
+static int playerAt(int port, int slot) { return port || slot < 0 || slot > 3 ? -1 : slot; }
 int scePadGetState(int port, int slot)
 {
     uint8_t data[32];

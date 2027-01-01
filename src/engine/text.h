@@ -3,5 +3,5 @@
 #pragma once
 
 struct String {
-    const char *data = nullptr;
+    const char *data;
 };

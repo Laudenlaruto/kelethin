@@ -1,5 +1,8 @@
 // What the game draws. The same as drawFragment in shaders_metal.h: a change belongs into both, and shaders.py makes shaders_spirv.h from this one
 #version 450
+#ifndef PART
+#define PART centroid          // the part of the pixel that the triangle covers. draw_each.frag is this text with "sample": every measuring point on its own, for textures with holes
+#endif
 layout(set = 3, binding = 0, std140) uniform State {
     vec4 source, target;                                // the factors of the colour and of what is there: x + y * alpha
     vec4 size;                                          // 1 / size, 1: there is a texture, highlight added
@@ -7,8 +10,8 @@ layout(set = 3, binding = 0, std140) uniform State {
     vec4 region;                                        // u and v stay between these, when z > x
 } s;
 layout(set = 2, binding = 0) uniform sampler2D t;
-layout(location = 0) noperspective in vec4 colorIn;
-layout(location = 1) noperspective in vec3 stq;
+layout(location = 0) noperspective PART in vec4 colorIn;
+layout(location = 1) noperspective PART in vec3 stq;
 layout(location = 0) out vec4 result;
 void main()
 {

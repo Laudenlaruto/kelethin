@@ -125,8 +125,20 @@ extern int padFrame asm("padFrame.756");   // function-local static of padProces
 
 // Once every 180 frames re-reads how many pads each port holds (and names them); every frame reads and processes
 // the four pads, copying the result for the network code.
+#ifdef FAYDARK_PC
+bool hostOn();
+#endif
+
 void padProcess()
 {
+#ifdef FAYDARK_PC
+    if (hostOn()) {             // every player has a place of his own, whoever comes and goes: looking every 180 frames, the game would miss the others for so long
+        tapCount[0] = 4;
+        tapCount[1] = 0;
+        for (int i = 0; i < 4; i++)
+            sprintf(pad[i].name, "%d", padIndexMap[i] + 1);
+    } else
+#endif
     if (padFrame++ % 180 == 0) {
         tapCount[0] = scePadGetSlotMax(0);
         tapCount[1] = scePadGetSlotMax(1);

@@ -26,6 +26,9 @@ void movePlayer(const Spot *s);
 // A level that nobody plays, behind the start screen: comes back when endShownLevel() was called
 void showLevel(const char *name);
 void onlyLevel();                // before each of its pictures: without all that speaks to a player
+bool flight(long n, int steps, float *at);      // for collecting textures: places over the whole level, one after the other
+void flightSize(int *cells, long *bytes);
+bool ofTheGround(const void *texture);
 void endShownLevel();
 struct FlameSeen { float x, y, depth; bool lamp; const void *object; };        // where a torch or a paper lantern stands in the picture (0 to 1 of a picture of 4:3, from the upper left corner)
 int seeFlames(FlameSeen *to, int most);

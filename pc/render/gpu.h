@@ -25,6 +25,7 @@ public:
     Gpu(const Gpu &) = delete;
 
     std::function<uint8_t *(uint32_t address)> memory;      // where the game's memory is, by the DMA's addresses
+    std::function<bool(const uint8_t *texture)> unwritten;  // what does not go into Choice::written; may be empty
     void sent(int channel, uint32_t address, int quadwords);
     void draw(const std::vector<ps2::Record> &records, const uint8_t *vuMemory, uint16_t place);
     // Draws what has come together since the last time. `time` below 1, with `between` set: everything stands between its place in the picture before (0) and the new one (1).
@@ -46,7 +47,9 @@ public:
     struct Choice {
         bool smooth = false;                                // the interface's textures, too, are mixed between their pixels
         bool fineShadows = true;
+        bool smoothEdges = true;                            // of what is drawn: four measuring points in every pixel; like the shadows from the next refresh() on
         std::string textures;                               // folder with the player's own, named like those in `written`; empty: none
+        bool waits = false;                                 // for the player's own textures, in tests: else the game's are shown until they are read
         std::string written;                                // folder that the game's textures are written to, for whoever wants to make others
     } choice;
     // The night of the start screen over the finished picture: another sky, moonlight, mist by depth, light that spreads. Places are parts of the picture, 0 to 1, from the upper left corner.

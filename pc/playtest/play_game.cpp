@@ -274,3 +274,49 @@ extern "C" int seeFlames(FlameSeen *to, int most)
     visitObjects(flame);
     return flameCount;
 }
+
+// For collecting textures: the n-th place of a flight over the level, which visits every cell that has textures of its own. false: that was all
+extern _worldHeader *world;
+extern short texmapstart, texmapend, texmap[0xC80];
+float worldFindHeight(_worldHeader *w, Point3 at, float maxDelta);
+extern "C" bool flight(long n, int steps, float *at)
+{
+    if (!world)
+        return false;
+    for (int c = 0; c <= texmapend - texmapstart && c < 0xC80; c++) {
+        if (texmap[c] < world->firstPage || texmap[c] > world->lastPage || world->pages[texmap[c] - world->firstPage].size == 0)
+            continue;
+        if (n >= steps * steps) {
+            n -= steps * steps;
+            continue;
+        }
+        const int cell = texmapstart + c;
+        at[0] = (float(cell % 100 - 50) + (float(n % steps) + 0.5f) / float(steps)) * world->segmentSize;
+        at[1] = (float(cell / 100 - 50) + (float(n / steps) + 0.5f) / float(steps)) * world->segmentSize;
+        at[2] = player[0].creature ? player[0].creature->pos.z : 0;
+        return true;
+    }
+    return false;
+}
+
+// How much there is: cells of the level with textures of their own, and the bytes of these in the level's file
+extern "C" void flightSize(int *cells, long *bytes)
+{
+    *cells = 0, *bytes = 0;
+    for (int c = 0; world && c <= texmapend - texmapstart && c < 0xC80; c++)
+        if (texmap[c] >= world->firstPage && texmap[c] <= world->lastPage && world->pages[texmap[c] - world->firstPage].size)
+            ++*cells, *bytes += world->pages[texmap[c] - world->firstPage].size;
+}
+
+// Is this one of the level's own textures, which it loads by places? There are gigabytes of those
+extern int texturePageBlock[17];
+extern "C" bool ofTheGround(const void *texture)
+{
+    for (int i = 0; world && i < 17; i++) {
+        const int page = texturePageBlock[i];
+        const char *p = texturePageLoc[i], *t = (const char *)texture;
+        if (p && page >= world->firstPage && page <= world->lastPage && t >= p && t < p + world->pages[page - world->firstPage].size)
+            return true;
+    }
+    return false;
+}

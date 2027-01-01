@@ -33,22 +33,24 @@ Settings &s = chosenSettings;
 const std::vector<Page> pages = {
     {"Picture", {
         {"screen", "Screen", &s.screen, 1, "A window, or the whole screen. " WHOLE_KEY " changes it at any time.", {{0, "Window"}, {1, "Whole screen"}}},
-        {"lines", "Resolution", &s.lines, 448, "Its own resolution is right for most; a higher one smooths edges, but is more work for the graphics card.",
+        {"lines", "Resolution", &s.lines, 448, "Its own resolution is right for most; a higher one is still finer, but much more work for the graphics card.",
          {{0, "Same as the window"}, {1, "Double the window"}, {448, "448p (PS2)"}, {720, "720p"}, {1080, "1080p (Full HD)"}, {1440, "1440p"}, {2160, "2160p (4K)"}}},
         {"wide", "Picture shape", &s.wide, 0, "Filling a wide one shows more at both sides; in a few scenes the scenery ends there.", {{0, "4:3 (PS2)"}, {1, "Fill the window"}}},
         {"rate", "Frame rate", &s.rate, 60, "Above 60 movements become smoother; the speed of the game stays the same.", {{60, "60 (PS2)"}, {0, "Same as the display"}}},
         {"smooth", "Interface", &s.smooth, 0, "Whether letters and symbols are smooth, or show their pixels.", {{0, "Pixels (PS2)"}, {1, "Smooth"}}},
         {"shadows", "Shadows", &s.shadows, 0, "Fine shadows have clear outlines; the PS2\u2019s were coarse.", {{0, "Coarse (PS2)"}, {1, "Fine"}}},
+        {"edges", "Edges", &s.edges, 0, "Whether the outlines of everything are smooth, or show their steps.", {{0, "Jagged (PS2)"}, {1, "Smooth"}}},
         {"blur", "Trails", &s.blur, 1, "Some blows and changes of scene leave a trail. Switch it off if that is unpleasant.", {{0, "Off"}, {1, "On (PS2)"}}},
     }},
     {"Game", {
         {"camera", "Camera", &s.camera, 100, "How far the camera stands from you.", {{80, "Nearer"}, {100, "As on the PS2"}, {115, "A little further away"}, {130, "Further away"}, {150, "Far away"}}},
-        {"textures", "Own textures", &s.textures, 0, "Pictures in the folder \u201Ctextures\u201D beside your saved games take the place of the game\u2019s.", {{0, "Off"}, {1, "On"}}},
+        {"textures", "Textures", &s.textures, 0, "Sharp ones come from the folder \u201Ctextures\u201D beside your saved games; where one is missing, the original is shown.", {{0, "Original (PS2)"}, {1, "Sharp"}}},
         {"start", "This start screen", &s.start, 1, "Without it the program goes straight into the game. " SETTINGS_KEY " opens the settings there, too.", {{1, "Show it"}, {0, "Straight into the game"}}},
     }},
     {"Sound and controller", {
         {"volume", "Volume", &s.volume, 100, "Of everything; music and voices have their own in the game\u2019s options.",
          {{0, "Off"}, {10, "10 %"}, {20, "20 %"}, {30, "30 %"}, {40, "40 %"}, {50, "50 %"}, {60, "60 %"}, {70, "70 %"}, {80, "80 %"}, {90, "90 %"}, {100, "100 %"}}},
+        {"keys", "Keyboard", &s.keys, 0, "On its own, two can play with one controller: it takes the first free place.", {{0, "Shared with player 1"}, {1, "A player of its own"}}},
         {"rumble", "Rumble", &s.rumble, 1, "Whether the controller shakes with the blows.", {{0, "Off"}, {1, "On"}}},
     }},
 };

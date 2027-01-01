@@ -6,10 +6,11 @@
 
 What it does so far, on a Mac with Apple silicon:
 
-- the whole game runs: every level, menus, sound and music, saved games, several players at one screen
-- sharp at any resolution, in widescreen, with up to 120 pictures a second
+- the whole game runs: every level, menus, sound and music, saved games
+- sharp at any resolution, with smooth edges, in widescreen, with up to 120 pictures a second
 - a start screen for the disc image and the settings; each improvement can be switched off for the original look
-- controllers and keyboard; own textures in place of the game's
+- two to four players at one screen, each with a controller, or one of them at the keyboard; they can join in the middle of a game
+- own textures in place of the game's
 
 Not done yet: nobody has played it from start to end; Linux builds and runs, but without having been tried on a real graphics card; Windows is next; playing online is not possible.
 The plan is in [pc/ROADMAP.md](pc/ROADMAP.md).

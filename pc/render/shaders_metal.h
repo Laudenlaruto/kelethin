@@ -21,22 +21,28 @@ struct State {
     float4 alpha;                                       // texture's alpha counts, test (0 none, 1 less, 2 greater), its limit, -
     float4 region;                                      // u and v stay between these, when z > x
 };
-fragment float4 drawFragment(Out in [[stage_in]], constant State &s [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler m [[sampler(0)]])
+static float4 shade(float4 colorIn, float3 stq, constant State &s, texture2d<float> t, sampler m)
 {
     const float full = 255.0 / 128.0;                   // 128 is 1 on the PS2
-    float3 color = in.color.rgb;
-    float a = in.color.a * full;
+    float3 color = colorIn.rgb;
+    float a = colorIn.a * full;
     if (s.texture.z > 0) {
-        float2 uv = in.stq.xy / in.stq.z * s.texture.xy;
+        float2 uv = stq.xy / stq.z * s.texture.xy;
         if (s.region.z > s.region.x) uv = clamp(uv, s.region.xy, s.region.zw);
         float4 c = t.sample(m, uv);
-        color = saturate(c.rgb * color * full + s.texture.w * in.color.a);
+        color = saturate(c.rgb * color * full + s.texture.w * colorIn.a);
         if (s.alpha.x > 0) a = s.texture.w > 0 ? c.a * full : c.a * full * a;
     }
     if (s.alpha.y == 1 && a * 128 >= s.alpha.z - 0.5) discard_fragment();
     if (s.alpha.y == 2 && a * 128 <= s.alpha.z + 0.5) discard_fragment();
     return float4(color * saturate(s.source.x + s.source.y * a), saturate(s.target.x + s.target.y * a));
 }
+// where a triangle covers a part of a pixel only, its colour comes from that part; with one measuring point in a pixel that is the middle
+struct Part { float4 position [[position]]; float4 color [[centroid_no_perspective]]; float3 stq [[centroid_no_perspective]]; };
+fragment float4 drawFragment(Part in [[stage_in]], constant State &s [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler m [[sampler(0)]]) { return shade(in.color, in.stq, s, t, m); }
+// every measuring point on its own, for textures with holes
+struct Each { float4 position [[position]]; float4 color [[sample_no_perspective]]; float3 stq [[sample_no_perspective]]; };
+fragment float4 drawEachFragment(Each in [[stage_in]], constant State &s [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler m [[sampler(0)]]) { return shade(in.color, in.stq, s, t, m); }
 )";
 static const char *const SHOW_METAL = R"(
 #include <metal_stdlib>
