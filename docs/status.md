@@ -1,0 +1,21 @@
+# Status
+
+| Item | Status |
+|---|---|
+| Mac with Apple silicon | The game operates, with sound, saved games and co-op. |
+| Linux (x86-64) | The program compiles and passes the tests. No person has used it with a real graphics card. |
+| Windows | Not started. |
+| Internet game | Not available. The original servers are closed. |
+
+A test program completed all 63 story levels in one session. No person has completed the game from start to end. Thus, there can be errors that the tests did not find.
+
+## Features
+
+- You can use the resolution and the full width of your display.
+- The program can show more than 60 images each second. The game speed does not change.
+- A player can join during a game.
+- The start screen lets you select the disc image, the settings and the saved games.
+- You can replace game textures with your own PNG files.
+- You can turn off each image improvement to get the original appearance.
+
+[pc/ROADMAP.md](../pc/ROADMAP.md) shows the plan.
