@@ -10,6 +10,7 @@ bool (*host_view)(float *eye, float *toward) = nullptr;
 float host_wide = 1, host_camera = 1;
 const char *host_level = nullptr;
 void (*host_title)() = nullptr;
+bool (*host_slot)(char *to, int size) = nullptr;
 int host_players = 1, host_race = 4;
 
 int vblankHandler(int cause);

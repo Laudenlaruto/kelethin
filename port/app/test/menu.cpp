@@ -103,15 +103,23 @@ void changes()
 {
     W = 1920, H = 1080, about = {"some.iso", "Ready", true, "None yet", "None"}, about.more = character();
     menuOpen(true), menuPicture(W, H, about, fresh), press(&MenuInput::down), press(&MenuInput::down), press(&MenuInput::choose), CHECK(!find("Skills")), press(&MenuInput::back);      // before the game there is nobody
-    menuOpen(false), menuPicture(W, H, about, fresh), click("Character"), CHECK(chosen("Level"));
+    CHECK(click("Edit Character") == MenuWish::NOTHING && find("Play"));         // no saved game, no character
+    about.saved = {{"Tester", "High Elf Wizard, level 3", ""}, {"Another and 2 more", "Wood Elf Ranger, level 50", ""}};
+    menuOpen(true), menuPicture(W, H, about, fresh), click("Edit Character"), CHECK(chosen("Tester") && !find("Picture"));
+    press(&MenuInput::right), press(&MenuInput::next), press(&MenuInput::down), CHECK(chosen("Another and 2 more"));
+    CHECK(press(&MenuInput::choose) == MenuWish::EDIT && menuChange().row == 1), press(&MenuInput::back), CHECK(chosen("Edit Character"));
+    click("Settings"), CHECK(find("Picture") && find("Everything as on the PS2")), press(&MenuInput::back);
+    menuOpen(false), menuPicture(W, H, about, fresh), CHECK(!find("Character") && !find("Skills"));        // the editor is not in the settings
+    menuOpenEditor(), menuPicture(W, H, about, fresh), CHECK(chosen("Level") && find("CHARACTER") && !find("Picture") && !find("Save the game"));
+    about.canSave = true, menuPicture(W, H, about, fresh), CHECK(click("Save the game") == MenuWish::SAVE), about.canSave = false, click("Level");
     CHECK(press(&MenuInput::right) == MenuWish::CHANGE && menuChange().page == 0 && menuChange().row == 0 && menuChange().by == 1);
     press(&MenuInput::down), CHECK(press(&MenuInput::left) == MenuWish::CHANGE && menuChange().row == 1 && menuChange().by == -1);
     press(&MenuInput::next), press(&MenuInput::next), CHECK(chosen("Weapon")), CHECK(press(&MenuInput::choose) == MenuWish::CHANGE && menuChange().page == 2 && menuChange().by == 0);
     CHECK(click("\u203A") == MenuWish::CHANGE && menuChange().by == 1), CHECK(!find("Everything as on the PS2"));
     about.more[2].rows[0].value = "Another", menuPicture(W, H, about, fresh), CHECK(fresh && find("Another"));
-    about.more.clear(), menuPicture(W, H, about, fresh), CHECK(chosen("Back to the game"));       // he died meanwhile
-    const int screen = chosenSettings.screen;
-    press(&MenuInput::right), press(&MenuInput::left), CHECK(chosenSettings.screen == screen), CHECK(click("Back to the game") == MenuWish::CLOSED);
+    about.more.clear(), menuPicture(W, H, about, fresh), CHECK(!menuIsOpen() && !fresh);         // he died meanwhile
+    about.more = character(), menuOpenEditor(), menuPicture(W, H, about, fresh), about.more.clear(), CHECK(press(&MenuInput::right) == MenuWish::CLOSED && !menuIsOpen());
+    about.more = character(), menuOpenEditor(), menuPicture(W, H, about, fresh), CHECK(click("Back to the game") == MenuWish::CLOSED);
 }
 
 // No text leaves the picture or lies over another
@@ -144,17 +152,25 @@ void sizes()
         for (const MenuAbout &a : {usual, none, bad}) {
             about = a;
             menuOpen(true, a.good ? 0 : 1), menuPicture(W, H, about, fresh);
-            for (int k = 0; k < 5; k++)
+            for (int k = 0; k < 6; k++)
                 layout("first page"), press(&MenuInput::down);
         }
-        about = bad, about.more = character();
+        about = bad, about.more = character(), about.canSave = true;
+        about.saved.assign(12, {"Tester and 3 more", "Dark Elf Shadow Knight, level 50 (31.12.2026, 23:59)", "The game starts where this one was saved."});
+        menuOpen(true, 3), menuPicture(W, H, about, fresh), press(&MenuInput::choose);
+        for (int k = 0; k < 13; k++)
+            layout("saved games"), press(&MenuInput::down);
+        menuOpenEditor(), menuPicture(W, H, about, fresh);
+        for (int p = 0; p < 5; p++, press(&MenuInput::next))
+            for (int k = 0; k < (p == 1 ? 19 : 5); k++)
+                layout("editor"), press(&MenuInput::down);
         for (const bool before : {false, true}) {
             before ? menuOpen(true, 2) : menuOpen(false);
             menuPicture(W, H, about, fresh);
             if (before)
                 press(&MenuInput::choose);
-            for (int p = 0; p < (before ? 3 : 8); p++, press(&MenuInput::next))
-                for (int k = 0; k < (p == 4 ? 18 : 9); k++)
+            for (int p = 0; p < 3; p++, press(&MenuInput::next))
+                for (int k = 0; k < 9; k++)
                     layout(before ? "settings" : "settings over the game"), press(&MenuInput::down);
         }
     }

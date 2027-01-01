@@ -22,6 +22,7 @@ extern float host_wide;             // how much wider than 4:3 the picture is: w
 extern const char *host_level;
 extern void (*host_title)();        // called once the game is set up, before its first logo
 extern int host_players, host_race;
+extern bool (*host_slot)(char *to, int size);       // gives the saved game to begin with (to 0: only tells); false: there is none
 
 // Whether something (0 reading parts of the level, 1 unpacking textures) has not used up its time in this picture yet; never without a host
 bool hostHasTime(int of, int thousandths);

@@ -806,6 +806,7 @@ void launchSRS()
 extern const char *host_level;      // port/platform/host.cpp
 extern void (*host_title)();
 extern int host_players, host_race;
+extern bool (*host_slot)(char *to, int size);
 #define main gameMain          // port/app has the program's own
 #endif
 int main(int argc, char **argv)
@@ -855,6 +856,7 @@ int main(int argc, char **argv)
 #ifdef FAYDARK_PC
     if (host_title)
         host_title();               // the start screen, with a level behind it; afterwards everything is as it is here
+    if (!host_slot || !host_slot(0, 0)) {           // no logos when a saved game was chosen there
 #endif
     engineDisplayDisable = 4;
     engineSetScreenColor(-0x80, -0x80, -0x80, 0);
@@ -864,6 +866,9 @@ int main(int argc, char **argv)
         engineSetScreenColor(-0x80, -0x80, -0x80, 0);
         simpleDrawLoop(displaySBLogoScreen);
     }
+#ifdef FAYDARK_PC
+    }
+#endif
     MC_Configure();
     simpleDrawLoop(mcProcess);
     engineDisplayDisable = 5;
@@ -878,6 +883,10 @@ int main(int argc, char **argv)
         gameInit();
         lumpClear(5);
 #ifdef FAYDARK_PC
+        if (host_slot && host_slot(0, 0)) {         // gameLoop() gets it
+            gameLoop();
+            continue;
+        }
         if (host_level && !netNetworkMode) {        // straight into a level (port/app, --level)
             nmPlayers = gamePlayersPresent = host_players;
             for (int p = 0; p < nmPlayers; p++)

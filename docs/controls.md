@@ -24,6 +24,7 @@ These keys control the program:
 | Function | Mac | Linux |
 |---|---|---|
 | Open the settings | Command + comma, or F1 | F1 |
+| Open the [character editor](character-editor.md) | Command + E, or F2 | F2 |
 | Show or hide the performance display | F3 | F3 |
 | Change between window and full screen | Command + F, or F11 | F11 |
 

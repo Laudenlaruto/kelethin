@@ -67,21 +67,25 @@ struct Spot { float x, y, w, h; int line, side; };     // side: -1 and 1 the arr
 std::vector<Spot> spots;
 
 std::vector<MenuPage> more;                     // MenuAbout::more
+bool picking = false, editing = false;          // in place of the settings: which saved game to edit, and the editor
+MenuPage picks = {"Which saved game?", {}};
+bool canSave = false;
 MenuChange asked;
-int pageCount() { return int(pages.size() + (before ? 0 : more.size())); }
-bool ownPage() { return page < int(pages.size()); }
-const MenuPage &morePage() { return more[size_t(page) - pages.size()]; }
+int pageCount() { return picking ? 1 : int(editing ? more.size() : pages.size()); }
+bool ownPage() { return !picking && !editing; }
+const MenuPage &morePage() { return picking ? picks : more[size_t(page)]; }
 
-const char *const entries[] = {"Play", "Disc Image", "Settings", "Saved Games", "Quit"};
-const int ENTRIES = 5;
+const char *const entries[] = {"Play", "Disc Image", "Settings", "Edit Character", "Saved Games", "Quit"};
+const int ENTRIES = 6, EDIT = 3;
 
+bool saveLine() { return canSave && editing; }
 int rows() { return ownPage() ? int(pages[size_t(page)].items.size()) : int(morePage().rows.size()); }
-int count() { return settings ? rows() + (ownPage() ? 2 : 1) : ENTRIES; }      // below the settings: everything as on the PS2; back
+int count() { return settings ? rows() + (ownPage() || saveLine() ? 2 : 1) : ENTRIES; }      // below the settings: everything as on the PS2; back
 void know(const MenuAbout &about)
 {
-    more = about.more;
-    if (page >= pageCount())                    // the character cannot be changed any more
-        page = 0, line = count() - 1, redraw = true;        // where a key that is still held changes nothing
+    more = about.more, picks.rows = about.saved, canSave = about.canSave;
+    if (editing && more.empty())                // the character cannot be changed any more
+        open = editing = false, page = line = 0;
     line = std::min(line, count() - 1);
 }
 int place(const Item &i)
@@ -342,7 +346,7 @@ struct Ground { std::string name; std::vector<uint8_t> pixels; std::vector<MenuT
 void drawGround(float top)
 {
     std::ostringstream name;
-    name << canvas.width << ' ' << canvas.height << ' ' << before << ' ' << settings;
+    name << canvas.width << ' ' << canvas.height << ' ' << before << ' ' << settings << ' ' << picking << editing;
     if (ground.name == name.str()) {
         canvas.pixels = ground.pixels, texts = ground.texts;
         return;
@@ -372,8 +376,9 @@ void drawGround(float top)
     float end = 0, low = 0;                     // of the last line
     if (settings) {
         bases = {top + 170 * u}, low = bases[0];
-        end = capitals(m, x - 2 * u, low, "SETTINGS", big, small);
-        texts.push_back({"SETTINGS", x, low - big, end - x, big * 1.04f});
+        const char *const title = picking ? "CHARACTERS" : editing ? "CHARACTER" : "SETTINGS";
+        end = capitals(m, x - 2 * u, low, title, big, small);
+        texts.push_back({title, x, low - big, end - x, big * 1.04f});
     } else {
         bases = {top + 222 * u, top + 346 * u}, low = bases[1];
         const float first = capitals(m, x - 6 * u, bases[0], "CHAMPIONS", big, small);
@@ -432,11 +437,11 @@ int drawFacts(const std::vector<Fact> &facts, float x, float last, float size, f
 
 void drawFirst(float top, const MenuAbout &about)
 {
-    const float u = unit, x = LEFT * u, step = 76 * u, more = 16 * u, first = top + 552 * u;      // the chosen line has more room below it
+    const float u = unit, x = LEFT * u, step = 64 * u, more = 16 * u, first = top + 552 * u;      // the chosen line has more room below it
     for (int k = 0; k < ENTRIES; k++) {
         const float y = first + float(k) * step + (k > line ? more : 0);
-        const bool here = k == line, can = k != 0 || about.good;
-        spots.push_back({x - 30 * u, y - 54 * u, 490 * u, step, k, 0});
+        const bool here = k == line, can = k == EDIT ? about.good && !about.saved.empty() : k != 0 || about.good;
+        spots.push_back({x - 30 * u, y - 48 * u, 490 * u, step, k, 0});
         if (here) {
             const Style s = {Face::TEXT, 62 * u, can ? Ink::CHOSEN : Ink::QUIET, 0, 0.030f};
             const float wide = write(x + 44 * u, y - 2 * u, entries[k], s);
@@ -451,7 +456,7 @@ void drawFirst(float top, const MenuAbout &about)
     const bool none = about.disc.empty(), day = !about.lastSaved.empty();
     const std::vector<Fact> facts = {{"Disc", none ? "choose an image of your disc" : disc, true}, {day ? "Last saved" : "Saved games", day ? about.lastSaved : about.saves}, {"Controller", about.controllers}};
     const std::string wrong = !about.complaint.empty() ? about.complaint : about.good ? "" : none ? "You need your own disc of the American version, as a file (.iso). You can also drag the file onto this window." : about.says;
-    const float from = first + 4 * step + more + 20 * u, wide = float(canvas.width) - 2 * x;
+    const float from = first + float(ENTRIES - 1) * step + more + 20 * u, wide = float(canvas.width) - 2 * x;
     for (float size = px(24, 12.5f);; size *= 0.96f) {
         const Style s = {Face::ITALIC, size * 1.08f, none && about.complaint.empty() ? Ink::PALE : Ink::RED, 0, 0.012f};
         const std::vector<std::string> above = wrapped(wrong, s, std::min(wide, size * 46));
@@ -473,10 +478,12 @@ void drawSettings(float top, const MenuAbout &now)
     float size = px(32, 13.5f);
     auto apart = [&] { return size * 1.5f; };
     std::vector<std::string> names;
-    for (const Page &p : pages)
-        names.push_back(p.name);
-    for (size_t k = 0; !before && k < more.size(); k++)
+    if (picking)
+        names.push_back(picks.name);
+    for (size_t k = 0; editing && k < more.size(); k++)
         names.push_back(more[k].name);
+    for (size_t k = 0; ownPage() && k < pages.size(); k++)
+        names.push_back(pages[k].name);
     auto all = [&] { float n = 0; for (const std::string &p : names) n += length(p, {Face::TEXT, size}) + apart(); return n - apart(); };
     while (x + all() > edge && size > 2)
         size *= 0.95f;
@@ -502,7 +509,7 @@ void drawSettings(float top, const MenuAbout &now)
     else
         for (const MenuRow &r : morePage().rows)
             items.push_back({r.name, r.value, r.about, r.value});
-    const float step = std::min(58 * u, (float(canvas.height) - top - 590 * u) / float(items.size()));      // a long page stands closer
+    const float step = std::min(58 * u, (float(canvas.height) - top - 590 * u) / float(std::max<size_t>(items.size(), 1)));      // a long page stands closer
     // as large as fits: the longest name and the longest value of the page
     Style plain = {Face::TEXT, px(35, 13.5f)}, chosen = {Face::TEXT, 0, Ink::CHOSEN, 0, 0.018f};
     float value = 0, end = 0;
@@ -521,7 +528,7 @@ void drawSettings(float top, const MenuAbout &now)
         const bool here = k == line;
         y += k == own ? step * 0.34f : 0;
         spots.push_back({x - 30 * u, y - step * 0.68f, end + plain.size - x + 30 * u, step, k, 0});
-        const std::string name = k < own ? items[size_t(k)].name : k == own && ownPage() ? "Everything as on the PS2" : before ? "Back" : "Back to the game";
+        const std::string name = k < own ? items[size_t(k)].name : k == own && saveLine() ? "Save the game" : k == own && ownPage() ? "Everything as on the PS2" : before ? "Back" : "Back to the game";
         if (here) {
             const float wide = write(x + 44 * u, y + 2 * u, name, chosen);
             underline(x + 44 * u, y + chosen.size * 0.36f, wide, chosen.size, k < own ? value - plain.size * 1.35f - (x + 44 * u + wide) : 1e9f), lightAt(x + 12 * u, y + 2 * u - chosen.size * 0.28f, chosen.size);
@@ -532,14 +539,16 @@ void drawSettings(float top, const MenuAbout &now)
         Style s = plain, arrow = {Face::TEXT, plain.size * 1.25f, here ? Ink::GOLD : Ink::QUIET};
         s.ink = here ? Ink::PAGE : Ink::PALE;
         write(value, y, items[size_t(k)].value, s);
+        if (picking)
+            continue;
         const float before = value - plain.size * 0.95f, half = plain.size;
         write(before, y, "\u2039", arrow), write(end, y, "\u203A", arrow);
         spots.push_back({before - half * 0.7f, y - step * 0.68f, half * 1.7f, step, k, -1}), spots.push_back({end - half * 0.7f, y - step * 0.68f, half * 1.7f, step, k, 1});
     }
     // what the line is about, and the keys
     const float from = y - step + 44 * u, last = float(canvas.height) - 52 * u, wide = std::min(float(canvas.width) - 2 * x, std::max(1060 * u, end - x));
-    const std::string about = line < own ? items[size_t(line)].about : line == own && ownPage() ? "Sets the picture, the camera and the sound to what comes closest to the original. Window or whole screen stays." : "";
-    const std::vector<Fact> keys = {{"Change", "left, right"}, {"Another page", "L1, R1 or Q, E"}, {"Back", "Circle or Esc"}};
+    const std::string about = line < own ? items[size_t(line)].about : line == own && saveLine() ? now.told : line == own && ownPage() ? "Sets the picture, the camera and the sound to what comes closest to the original. Window or whole screen stays." : "";
+    const std::vector<Fact> keys = picking ? std::vector<Fact>{{"Choose", "Cross or Enter"}, {"Back", "Circle or Esc"}} : std::vector<Fact>{{"Change", "left, right"}, {"Another page", "L1, R1 or Q, E"}, {"Back", "Circle or Esc"}};
     for (float k = 1;; k *= 0.94f) {
         const Style s = {Face::ITALIC, px(28, 13.5f) * k, Ink::PALE, 0, 0.012f};
         const std::vector<std::string> lines = wrapped(about, s, wide);
@@ -583,7 +592,9 @@ void settingsLoad(const std::string &name)
 }
 bool settingsChanged() { return std::exchange(changed, false); }
 
-void menuOpen(bool beforeGame, int at) { open = redraw = true, before = beforeGame, settings = !beforeGame, line = first = at; }
+void menuOpen(bool beforeGame, int at) { picking = editing = false, page = std::min(page, int(pages.size()) - 1), open = redraw = true, before = beforeGame, settings = !beforeGame, line = first = at; }
+void menuOpenEditor() { menuOpen(false), editing = true, page = 0; }
+bool menuIsEditor() { return open && editing; }
 void menuClose() { open = false; }
 bool menuIsOpen() { return open; }
 MenuChange menuChange() { return asked; }
@@ -602,6 +613,8 @@ MenuWish menuInput(const MenuInput &in, const MenuAbout &about)
     if (!open)
         return MenuWish::NOTHING;
     know(about);
+    if (!open)
+        return MenuWish::CLOSED;
     const int was = line;
     int side = 0;
     bool choose = in.choose, hit = false;
@@ -627,14 +640,17 @@ MenuWish menuInput(const MenuInput &in, const MenuAbout &about)
         if (in.previous || in.next)
             return toPage(page + (in.next ? 1 : -1)), MenuWish::NOTHING;
         if (in.back || (choose && line == count() - 1)) {
-            settings = false;
+            settings = picking = false;
             if (!before)
                 return open = false, MenuWish::CLOSED;
             line = first;
+        } else if (picking) {
+            if (choose && line < own)
+                return asked = {0, line, 0}, MenuWish::EDIT;
         } else if (choose && line == own)
-            original();
+            return saveLine() ? MenuWish::SAVE : (original(), MenuWish::NOTHING);
         else if (line < own && !ownPage() && (in.left || in.right || choose))
-            return asked = {page - int(pages.size()), line, in.left || (in.click && side < 0) ? -1 : in.right || (in.click && side > 0) ? 1 : 0}, MenuWish::CHANGE;
+            return asked = {page, line, in.left || (in.click && side < 0) ? -1 : in.right || (in.click && side > 0) ? 1 : 0}, MenuWish::CHANGE;
         else if (line < own && (in.left || in.right || choose))
             change(in.left || (in.click && side < 0) ? -1 : 1);
         return MenuWish::NOTHING;
@@ -646,8 +662,12 @@ MenuWish menuInput(const MenuInput &in, const MenuAbout &about)
     case 0: return about.good ? MenuWish::PLAY : MenuWish::DISC;
     case 1: return MenuWish::DISC;
     case 2: settings = true, line = 0; break;
-    case 3: return MenuWish::FOLDER;
-    case 4: return MenuWish::QUIT;
+    case EDIT:
+        if (about.good && !about.saved.empty())
+            settings = picking = true, line = page = 0;
+        break;
+    case 4: return MenuWish::FOLDER;
+    case 5: return MenuWish::QUIT;
     }
     return MenuWish::NOTHING;
 }
@@ -656,6 +676,8 @@ const std::vector<uint8_t> &menuPicture(int width, int height, const MenuAbout &
 {
     static MenuAbout told;
     know(about);
+    if (!open)
+        return fresh = false, canvas.pixels;
     width = std::max(width, 1), height = std::max(height, 1);
     fresh = redraw || width != drawnWidth || height != drawnHeight || told != about;
     if (!fresh)

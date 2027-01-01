@@ -26,6 +26,7 @@
 #include "../render/gpu.h"
 #include "app.h"
 #include "character.h"
+#include "saves.h"
 #include "settings.h"
 
 #include <SDL3/SDL.h>
@@ -148,7 +149,10 @@ void picked(void *, const char *const *files, int)
 }
 
 MenuInput mouse;                            // since the last turn
-bool menuKey = false;                       // F1 was pressed
+bool menuKey = false, editorKey = false;    // F1, F2 was pressed
+std::vector<SavedGame> saved;               // what the start screen offers to edit
+std::string edited;                         // the file of the one that was chosen, as long as the editor may save it
+bool editorWaits = false;                   // until its level is there
 
 void events()
 {
@@ -165,6 +169,8 @@ void events()
                     keysAreUsed();
                 if (e.key.key == SDLK_F1 || (command && e.key.key == SDLK_COMMA))
                     menuKey = true;
+                if (e.key.key == SDLK_F2 || (command && e.key.key == SDLK_E))
+                    editorKey = true;
                 if (e.key.key == SDLK_F3)
                     chosenSettings.meter = !chosenSettings.meter, settingsSave();
                 if (e.key.key == SDLK_F11 || (e.key.key == SDLK_RETURN && e.key.mod & (SDL_KMOD_ALT | SDL_KMOD_GUI)) || (command && e.key.key == SDLK_F))
@@ -255,6 +261,7 @@ void screenSize(int &w, int &h)
         SDL_GetWindowSizeInPixels(window, &w, &h);
 }
 
+const char *const SAVE_TEXT = "Saves the game where it stands now. The one from before is kept in the folder \u201Cbefore editing\u201D beside your saved games.";
 // Once a picture: what the menu is told, and what it shows
 MenuWish menuTurn()
 {
@@ -275,22 +282,28 @@ MenuWish menuTurn()
     const bool toggle = std::exchange(menuKey, false) || both;
     MenuInput in = std::exchange(mouse, MenuInput());
     MenuWish wish = MenuWish::NOTHING;
-    if (toggle && host.on && !title.on) {
+    if (std::exchange(editorKey, false) && host.on && !title.on && !menuIsOpen() && characterOpens(0))
+        menuOpenEditor();
+    else if (toggle && host.on && !title.on) {
         if (menuIsOpen())
             menuClose(), wish = MenuWish::CLOSED;
         else
-            menuOpen(false), characterOpens();
+            menuOpen(false);
+    } else if (editorWaits && !title.on && !menuIsOpen() && characterOpens(0)) {
+        menuOpenEditor(), editorWaits = false;
     } else if (menuIsOpen()) {
         in.up = fresh & UP, in.down = fresh & DOWN, in.left = fresh & LEFT, in.right = fresh & RIGHT, in.choose = fresh & (CROSS | START), in.back = fresh & CIRCLE, in.previous = fresh & L1, in.next = fresh & R1;
         wish = menuInput(in, about);
         if (const MenuChange c = menuChange(); wish == MenuWish::CHANGE)
-            characterChange(c.page, c.row, c.by);
+            characterChange(c.page, c.row, c.by), about.told = SAVE_TEXT;
+        if (wish == MenuWish::SAVE)
+            characterSave();
     }
-    about.more.clear();
+    about.more.clear(), about.canSave = !edited.empty() && !title.on;
     if (menuIsOpen()) {
-        static const char *const names[] = {"Character", "Skills", "Equipment", "Magic", "Potions"};
+        static const char *const names[] = {"Character", "Skills", "Equipment", "Magic", "Potions and gems"};
         static CharacterRow rows[20];
-        for (int page = 0; page < int(std::size(names)) && !title.on; page++)
+        for (int page = 0; page < int(std::size(names)) && menuIsEditor(); page++)
             if (const int n = characterRows(page, rows, 20)) {
                 about.more.push_back({names[page], {}});
                 for (int k = 0; k < n; k++)
@@ -315,6 +328,9 @@ MenuWish menuTurn()
     }
     if (was != menuIsOpen() && !hidden)
         menuIsOpen() ? SDL_ShowCursor() : SDL_HideCursor();
+    static bool wasEditor = false;
+    if (std::exchange(wasEditor, menuIsEditor()) && !wasEditor)
+        edited.clear();                     // from now on he plays, and may load another one: saving is for the pillars
     was = menuIsOpen();
     return wish;
 }
@@ -357,6 +373,10 @@ void lookAround()                           // the saved games and the controlle
         }
     else
         about.lastSaved.clear();
+    saved = savedGames(cards), about.saved.clear();
+    for (const SavedGame &g : saved)
+        about.saved.push_back({g.name, g.about, g.players > 1 ? "It was saved with " + std::to_string(g.players) + " players: connect as many controllers first. The keyboard is one, too, when it is a player of its own."
+                                                             : "The game starts where this one was saved, and the editor opens."});
     about.saves = games ? std::to_string(games) + (games == 1 ? " saved game" : " saved games") + when : "None yet";
     if (!padNames(about.controllers))
         about.controllers = "None. Keyboard: WASD to walk, Space, K, I and L for the buttons";
@@ -525,6 +545,10 @@ void titleTurn()
             consider(chosen);
     }
     switch (wish) {
+    case MenuWish::EDIT:
+        if (const size_t n = size_t(menuChange().row); n < saved.size())
+            edited = saved[n].file;
+        [[fallthrough]];
     case MenuWish::PLAY:
         title.plays = true, title.from = now();
         menuClose(), menuTurn();
@@ -903,6 +927,12 @@ static void sorry(const std::string &why)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Champions of Norrath", why.c_str(), window);
 }
 
+void characterSaves(const char *slot, int size)
+{
+    Own own;
+    about.told = writeSavedGame(edited, slot, size) ? "Saved. You can go on, or play." : "It could not be saved: there is no room, or the folder cannot be written. Nothing was changed.";
+}
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, nullptr, _IOLBF, 0);
@@ -1044,6 +1074,23 @@ int main(int argc, char **argv)
             gpu->draw(records, vectors, s.texturePlace);
     };
     drawingShown = show;
+    host_slot = [](char *to, int size) {
+        Own own;
+        static std::vector<char> slot;
+        static bool given = false;
+        if (title.on || given || edited.empty())            // (the level behind the start screen has a game loop, too)
+            return false;
+        if (slot.empty()) {
+            slot.resize(0xB29C8);
+            if (!readSavedGame(edited, slot.data(), int(slot.size())))
+                return edited.clear(), slot.clear(), false;
+        }
+        if (!to)
+            return true;
+        memcpy(to, slot.data(), std::min(size_t(size), slot.size()));
+        given = editorWaits = true, playerSelectExitMessage = textNone, about.told = SAVE_TEXT;
+        return true;
+    };
     testViews();
     std::thread(showLater).detach();
     if (!level.empty()) {

@@ -45,14 +45,19 @@ struct MenuAbout {              // what the first page tells
     int rate = 0;               // pictures a second of the display that the window is on; 0: not known
     std::string lastSaved = {};      // when the last game was saved, in a few words ("today, 09:38"); empty: `saves` is shown instead
     std::string complaint;      // about a file that was just chosen and is not it; the disc in use stays
-    std::vector<MenuPage> more = {};    // pages behind the settings' own, over the running game: what is changed there is for the program to do (MenuWish::CHANGE)
+    std::vector<MenuRow> saved = {};    // the saved games, for the start screen's "Edit Character"
+    bool canSave = false;       // the pages in `more` have a line that saves the game
+    std::string told;           // what came of it
+    std::vector<MenuPage> more = {};    // the character editor's pages: what is changed there is for the program to do (MenuWish::CHANGE)
     bool operator==(const MenuAbout &) const = default;
 };
-enum class MenuWish { NOTHING, PLAY, DISC, FOLDER, QUIT, CLOSED, CHANGE };
+enum class MenuWish { NOTHING, PLAY, DISC, FOLDER, QUIT, CLOSED, CHANGE, EDIT, SAVE };      // EDIT: the saved game menuChange().row was chosen
 struct MenuChange { int page = 0, row = 0, by = 0; };       // by: -1 left, 1 right, 0 the button
 MenuChange menuChange();        // the last one
 
 void menuOpen(bool beforeGame, int line = 0);      // line: of the first page, 1 is the disc's
+void menuOpenEditor();          // the character editor over the running game: a menu of its own, with the pages of MenuAbout::more. It closes when they are gone
+bool menuIsEditor();
 void menuClose();
 bool menuIsOpen();
 MenuWish menuInput(const MenuInput &in, const MenuAbout &about);

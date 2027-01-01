@@ -171,6 +171,12 @@ inline void endLoadingScreen()
 
 #ifdef FAYDARK_PC
 extern void (*host_title)();        // port/platform/host.cpp
+extern bool (*host_slot)(char *to, int size);
+extern char ramSlot[0xB29C8];
+extern int ranConfig, ranBrowser, syncState;
+extern char MC_SavingOrLoading;
+void MC_LoadGameBrowser(int pad, int fullLaunch);
+void loadRamSlot(void);
 #endif
 
 // Runs the game until something asks to leave it: loads the level that levelName names, steps the game and draws, once a frame.
@@ -204,6 +210,15 @@ void gameLoop()
         scriptSetGameState(superGamestateInit.name, superGamestateInit.value);
         superGamestateInit.name = 0;
     }
+#ifdef FAYDARK_PC
+    // A saved game that was chosen on the start screen, as asyncLoadGame() leaves it: in its last step, which ends when the level is there. Not before gameInit(), which clears the slot
+    if (host_slot && host_slot(ramSlot, sizeof ramSlot)) {
+        MC_LoadGameBrowser(0, 1);
+        ranConfig = ranBrowser = MC_SavingOrLoading = 1;
+        syncState = 5;
+        loadRamSlot();
+    }
+#endif
 
     while (!gameBailFromGameLoop) {
         if (coreLevelCommentTimer > 0 && !cutMode && !gamePause && !interfaceOn && !DLG_Active()) {

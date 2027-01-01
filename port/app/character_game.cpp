@@ -22,6 +22,8 @@ int playerGetSkillRank(int p, int skill);
 void playerSetSkillRank(int p, int skill, int rank);
 void playerRecomputeAbilityModifiers();
 void playerRecomputeWeight(int p);
+void updateRamSlot(int pad, int one);
+extern char ramSlot[0xB29C8];
 int playerGetPotionsLeft(int p, int energy);
 void inventorySwitchDualWield(int p, item::description *d);
 void resetPlayerAnimations(int p);
@@ -375,7 +377,30 @@ const Potion potions[] = {
 };
 const int POTIONS = sizeof potions / sizeof *potions, MOST_POTIONS = 99;
 int sort[POTIONS];
-void makePotion(int kind, item::description *d) { item::create((char *)potions[kind].sorts[sort[kind]], d, 0, 0), d->quantity = 1; }
+// Gems stand in the table kind by kind, the worst quality first (of level 3) and the one with the plain name third
+const int GEM = POTIONS * 2, QUALITY = GEM + 1, GEMS = GEM + 2, BAG_ROWS = GEM + 3;     // their rows
+item::itemTableEntry *gems[20];                 // the first of each kind
+int gemKinds = 0, gem = 0, quality = 2;
+bool isGem(item::itemTableEntry *e) { return e->name && e->flags2 & 0x800000000LL; }
+int qualities()
+{
+    for (item::itemTableEntry *e = item::itemTable; !gemKinds || e != item::itemTable; e++) {
+        if (!e->name || gemKinds == 20)
+            break;
+        if (isGem(e) && e->level == 3)
+            gems[gemKinds++] = e;
+    }
+    int n = 1;
+    while (isGem(gems[gem] + n) && gems[gem][n].level > 3)
+        n++;
+    return n;
+}
+void makeOne(int row, item::description *d)     // what this row is about
+{
+    const int n = row < GEM ? 0 : qualities();
+    item::create(row < GEM ? (char *)potions[row / 2].sorts[sort[row / 2]] : gems[gem][quality < n ? quality : n - 1].name, d, 0, 0);
+    d->quantity = 1;
+}
 int countPotions(PlayerGold *g, item::description *d, int *last)
 {
     ItemPage &page = g->pages[(int)d->entry->category];
@@ -389,12 +414,21 @@ void changePotions(int p, int row, int by)
 {
     PlayerGold *g = &player[p];
     const int kind = row / 2;
-    if (row % 2 == 0) {
+    if (row == GEM) {
+        qualities(), gem = (gem + by + gemKinds) % gemKinds;
+        return;
+    }
+    if (row == QUALITY) {
+        const int n = qualities();
+        quality = within(quality < n ? quality : n - 1, by, 0, n - 1);
+        return;
+    }
+    if (row < GEM && row % 2 == 0) {
         sort[kind] = (sort[kind] + by + potions[kind].sizes) % potions[kind].sizes;
         return;
     }
     item::description d;
-    makePotion(kind, &d);
+    makeOne(row, &d);
     const int page = d.entry->category;
     int at = -1;
     const int have = countPotions(g, &d, &at);
@@ -425,6 +459,7 @@ void takeOff(int p)
 // ---------------------------------------------------------------- what the menu asks for
 struct Change { int player, page, row, by; } changes[16];
 int waiting = 0;
+bool saves = false;
 
 void change(const Change &c)
 {
@@ -478,6 +513,9 @@ void step()
     for (int i = 0; i < n && ready(); i++)
         if (changes[i].player == who)
             said = "", saidOf = changes[i].page * 32 + changes[i].row, change(changes[i]);
+    if (saves && ready())
+        updateRamSlot(0, 0), characterSaves(ramSlot, sizeof ramSlot);
+    saves = false;
 }
 CharacterRow *add(CharacterRow *r, const char *name, const char *about)
 {
@@ -486,11 +524,18 @@ CharacterRow *add(CharacterRow *r, const char *name, const char *about)
 }
 }
 
-void characterOpens()
+bool characterOpens(int player)
 {
-    waiting = 0, looksAt = -1, seen = -1, said = "", saidOf = -1;
+    who = player, waiting = 0, looksAt = -1, seen = -1, said = "", saidOf = -1;
     for (int n = 0; n < 4 && !can(who); n++)
         who = (who + 1) % 4;
+    return ready();
+}
+
+void characterSave()
+{
+    saves = true;
+    engineAddTask(step, 0x32, (char *)"characterEditor", 1);
 }
 
 void characterChange(int page, int row, int by)
@@ -509,9 +554,8 @@ int characterRows(int page, CharacterRow *rows, int most)
     int n = 0;
     char text[400];
     if (page == 0) {
-        static const char *const classes[] = {"Barbarian Warrior", "Erudite Cleric", "Dark Elf Shadow Knight", "Wood Elf Ranger", "High Elf Wizard"};
-        snprintf(rows[n].value, 128, "%s, %s", g->name, classes[g->charClass]);
-        add(&rows[n++], "Who", "With several players: who is changed. Nothing here is kept until you save at a pillar; save as a new game to keep the old character, too.");
+        snprintf(rows[n].value, 128, "%s, %s", g->name, classNames[g->charClass]);
+        add(&rows[n++], "Who", "With several players: who is changed. Nothing here is kept until you save.");
         snprintf(rows[n].value, 128, "%d", g->level);
         add(&rows[n++], "Level", "1 to 50. A higher one brings the same points as a level that was earned. A lower one takes back those that are not spent yet.");
         static const char *const names[] = {"Strength", "Intelligence", "Dexterity", "Stamina"};
@@ -567,16 +611,28 @@ int characterRows(int page, CharacterRow *rows, int most)
             n++;
         }
     } else if (page == 4)
-        for (; n < POTIONS * 2; n++) {
-            const Potion &kind = potions[n / 2];
+        for (; n < BAG_ROWS; n++) {
+            const bool number = n < GEM ? n % 2 : n == GEMS;
             item::description d;
-            makePotion(n / 2, &d);
+            makeOne(n, &d);
             int at;
-            if (n % 2)
+            if (number)
                 snprintf(rows[n].value, 128, "%d", countPotions(g, &d, &at));
+            else if (n == QUALITY)
+                snprintf(rows[n].value, 128, "%d of %d", int(d.entry - gems[gem]) + 1, qualities());
             else
                 nameOf(&d, rows[n].value, 128);
-            add(&rows[n], n % 2 ? "How many" : kind.name, *said && saidOf == 4 * 32 + n ? said : n % 2 ? "In your bag, up to 99." : kind.sizes > 1 ? "Left and right show the other sorts." : "The game calls it a gate scroll.");
+            if (n >= GEM) {                     // the game's words for what it does
+                static const char *const keys[] = {"WeaponTag", "%sweapdesc", "ArmorTag", "%sarmordesc"};
+                text[0] = 0;
+                for (int k = 0; k < 4; k++) {
+                    char key[80], part[90];
+                    snprintf(key, sizeof key, keys[k], gems[gem][2].name);
+                    utf8(part, sizeof part, textGetString(key)), strcat(text, part), strcat(text, k == 1 ? ". " : k == 3 ? "." : "");
+                }
+            } else
+                strcpy(text, number ? "In your bag, up to 99." : potions[n / 2].sizes > 1 ? "Left and right show the other sorts." : "The game calls it a gate scroll.");
+            add(&rows[n], number ? "How many" : n == GEM ? "Gem" : n == QUALITY ? "Quality" : potions[n / 2].name, *said && saidOf == 4 * 32 + n ? said : text);
         }
     else
         for (; n < PLACES; n++) {
