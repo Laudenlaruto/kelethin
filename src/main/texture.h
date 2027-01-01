@@ -162,6 +162,13 @@ struct AlwaysLoadedPage {
 };
 
 // One 4 KB page of the decompression buffer: the texture living in it and the next page of that texture (8 bytes).
+#ifdef FAYDARK_PC
+// Room for what is unpacked, in pieces of 4 KB. What is seen at once has to fit, and that is more than on the PS2: what finds no room is not drawn, however long one waits
+enum { UNPACKED_PAGES = 0x2000 };
+#define uncompMap largeUncompMap            // (main/cacheclear.cpp)
+#else
+enum { UNPACKED_PAGES = 0x500 };
+#endif
 struct UncompEntry {
     _texture *owner;                // 0x00
     UncompEntry *next;              // 0x04

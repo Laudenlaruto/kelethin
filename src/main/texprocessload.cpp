@@ -23,7 +23,7 @@ extern int decompressThreadid;
 extern volatile int decodeQHead;
 extern volatile int decodeQTail;
 extern _texture *volatile texDecodeStarted;
-extern UncompEntry uncompMap[0x500];
+extern UncompEntry uncompMap[UNPACKED_PAGES];
 extern const char D_00484100[];         // "%s.tex"
 extern "C" float floorf(float);
 extern "C" void *memset(void *, int, __SIZE_TYPE__);
@@ -170,7 +170,7 @@ void texProcessLoad(int page)
                 loadSlot = i;
             }
             if (texDecodeStarted) {
-                for (int i = 0; i < 0x500; i++) {
+                for (int i = 0; i < UNPACKED_PAGES; i++) {
                     if (uncompMap[i].owner == texDecodeStarted)
                         uncompMap[i].owner = 0;
                 }

@@ -26,6 +26,7 @@
 #include "../render/gpu.h"
 #include "app.h"
 #include "character.h"
+#include "../render/programs.h"
 #include "warp.h"
 #include "story.h"
 #include "saves.h"
@@ -1104,6 +1105,7 @@ int main(int argc, char **argv)
             gpu->draw(records, vectors, s.texturePlace);
     };
     drawingShown = show;
+    render::reach = 2000;                           // a wider picture shows what the PS2 left out beside its own
     host_slot = [](char *to, int size) {
         Own own;
         static std::vector<char> slot;

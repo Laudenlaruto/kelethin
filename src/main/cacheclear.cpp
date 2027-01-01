@@ -32,7 +32,7 @@ void textureAllocateCacheBuffer(void)
 {
     if (uncompCacheAlloc)
         memFree(uncompCacheAlloc);
-    char *p = (char *)memAlloc(0x500100, (char *)D_00463530);
+    char *p = (char *)memAlloc((UNPACKED_PAGES << 12) + 0x100, (char *)D_00463530);
     uncompCacheAlloc = p;
     uncompCacheBuffer = (char *)(((ptrint)p + 0x7F) & -0x80);
     uncompCache = uncompCacheBuffer + 0x70;
@@ -92,7 +92,10 @@ void textureDrawColor(_texture *t, int x, int y, int a, unsigned int color)
 
 extern "C" void *memset(void *, int, __SIZE_TYPE__);
 extern char textureUncompBufferLocked;      // 0 free, 1 and 2 on the way to locked, 3 locked
-extern UncompEntry uncompMap[0x500];
+extern UncompEntry uncompMap[UNPACKED_PAGES];
+#ifdef FAYDARK_PC
+UncompEntry uncompMap[UNPACKED_PAGES];
+#endif
 extern int uncompSpin;
 extern _texture *volatile texDecodeStarted;
 extern char needToClearCacheBuffer;
@@ -105,7 +108,7 @@ char *textureLockCacheBuffer(void)
         textureUncompBufferLocked = 1;
     if (textureUncompBufferLocked < 3)
         return 0;
-    for (int i = 0; i < 0x500; i++) {
+    for (int i = 0; i < UNPACKED_PAGES; i++) {
         if (uncompMap[i].owner)
             uncompMap[i].owner->data = 0;
         uncompMap[i].owner = 0;
@@ -114,7 +117,7 @@ char *textureLockCacheBuffer(void)
     texDecodeStarted = 0;
     if (needToClearCacheBuffer) {
         needToClearCacheBuffer = 0;
-        memset(uncompCacheBuffer, 0, 0x500000);
+        memset(uncompCacheBuffer, 0, UNPACKED_PAGES << 12);
     }
     return uncompCacheBuffer;
 }
@@ -154,7 +157,7 @@ void checkDecompCache(void)
 {
     if (texDecodeStarted)
         return;
-    for (int i = 0; i < 0x500; i++) {
+    for (int i = 0; i < UNPACKED_PAGES; i++) {
         if (uncompMap[i].owner) {
             UncompEntry *e = &uncompMap[(uncompMap[i].owner->data - uncompCache) >> 12];
             if (e) {
@@ -390,7 +393,7 @@ void textureClear(void)
             alwaysLoadedPage[i].data = 0;
         }
     }
-    for (int i = 0; i < 0x500; i++) {
+    for (int i = 0; i < UNPACKED_PAGES; i++) {
         if (uncompMap[i].owner)
             uncompMap[i].owner->data = 0;
         uncompMap[i].owner = 0;
@@ -450,7 +453,7 @@ void textureInternalInit(void)
         cache_006E5D80[j].f06 = 0;
         cache_006E5D80[j].refs = 0;
     }
-    for (int i = 0x4FF; i >= 0; i--)
+    for (int i = UNPACKED_PAGES - 1; i >= 0; i--)
         uncompMap[i].owner = 0;
     uncompSpin = 0;
     for (int i = 0; i < 0x9C40; i++)
@@ -843,7 +846,7 @@ void putBlock(_texture *t, Packet *p, struct uncompMap ***prevLinkArg, int **pre
     t->drawFrame = drawFrameNm;
     while (uncompMap[uncompSpin].owner && uncompMap[uncompSpin].owner->drawFrame > drawFrameNm - 3) {
         uncompSpin++;
-        if (uncompSpin >= 0x500)
+        if (uncompSpin >= UNPACKED_PAGES)
             uncompSpin = 0;
     }
     _texture *old = uncompMap[uncompSpin].owner;
@@ -898,7 +901,7 @@ void putBlock(_texture *t, Packet *p, struct uncompMap ***prevLinkArg, int **pre
         *tag = (size >> 4) | 0x20000000;
     *prevTag = tag + 1;
     uncompSpin++;
-    if (uncompSpin >= 0x500)
+    if (uncompSpin >= UNPACKED_PAGES)
         uncompSpin = 0;
 }
 
@@ -1019,9 +1022,9 @@ void texDecompressThread(void *)
             for (int i = (((unsigned short)t->size6 * 16 + 0xFFF) >> 12) + 4; i > 0; i--) {
                 while (uncompMap[spin].owner && uncompMap[spin].owner->drawFrame > drawFrameNm - 3) {
                     spin++;
-                    if (spin >= 0x500)
+                    if (spin >= UNPACKED_PAGES)
                         spin = 0;
-                    if (tries++ >= 0x4FF)
+                    if (tries++ >= UNPACKED_PAGES - 1)
                         goto next;
                 }
                 _texture *old = uncompMap[spin].owner;
@@ -1034,9 +1037,9 @@ void texDecompressThread(void *)
                     }
                 }
                 spin++;
-                if (spin >= 0x500)
+                if (spin >= UNPACKED_PAGES)
                     spin = 0;
-                if (tries++ >= 0x4FF)
+                if (tries++ >= UNPACKED_PAGES - 1)
                     goto next;
             }
             texturesAreDecompressing = 1;
@@ -1275,9 +1278,9 @@ int vqDecompress(_texture *t, int page)
     for (int i = 64; i > 0; i--) {
         while (uncompMap[spin].owner && uncompMap[spin].owner->drawFrame > drawFrameNm - 3) {
             spin++;
-            if (spin >= 0x500)
+            if (spin >= UNPACKED_PAGES)
                 spin = 0;
-            if (tries++ >= 0x4FF) {
+            if (tries++ >= UNPACKED_PAGES - 1) {
                 texDecodeStarted = 0;
                 return 0;
             }
@@ -1292,9 +1295,9 @@ int vqDecompress(_texture *t, int page)
             }
         }
         spin++;
-        if (spin >= 0x500)
+        if (spin >= UNPACKED_PAGES)
             spin = 0;
-        if (tries++ >= 0x4FF) {
+        if (tries++ >= UNPACKED_PAGES - 1) {
             texDecodeStarted = 0;
             return 0;
         }

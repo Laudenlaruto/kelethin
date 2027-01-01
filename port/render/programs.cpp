@@ -8,6 +8,7 @@
 
 namespace render {
 bool check = false;
+float reach = 1000;
 long done = 0, left = 0, wrong = 0;
 
 namespace {
@@ -62,7 +63,7 @@ template <bool reflects> uint32_t trailing(const Memory &m, uint32_t row, uint16
 // No triangle is cut: one with a corner outside is not drawn
 void clip(const Memory &m, uint32_t at, uint32_t n, uint32_t apart)
 {
-    const V limit = vdupq_n_f32(1000.0f);
+    const V limit = {reach, reach, 1000, 0};
     uint32_t seen = 0;
     for (; n; n--, at += apart) {
         const V p = vsubq_f32(m.v(at), OFFSET);

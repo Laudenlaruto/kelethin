@@ -1490,6 +1490,10 @@ void Player::msg_run()
             float from = 1.0f;
             if (netNetworkMode)
                 from = 0.5f;
+#ifdef FAYDARK_PC
+            if (which < 0 && k->kind != 6)          // something took the animation away since: once more, slots[which] is far outside
+                castStage = 0;
+#endif
             if (castStage == 0 && which < 0) {
                 if (k->kind != 6)
                     animAddTransitionTo(&animation, (AnimationHeader *)resources[player[slot].animSet * 13 + 13].anim, 0.1f, 0x8003);
