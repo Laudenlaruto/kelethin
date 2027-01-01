@@ -1,6 +1,9 @@
 # Your files
 
-On a Mac, the program keeps your files in `~/Library/Application Support/Champions of Norrath`:
+The program keeps your files in this folder:
+
+- Mac: `~/Library/Application Support/Champions of Norrath`
+- Linux: `~/.local/share/Champions of Norrath`
 
 | File or folder | Contents |
 |---|---|
@@ -11,6 +14,4 @@ On a Mac, the program keeps your files in `~/Library/Application Support/Champio
 
 If you report an error, include `log.txt`. Do not include game data.
 
-## Replacement textures
-
-Put your PNG files in the `textures` folder. Then set **Textures** to **Sharp** in the settings. [pc/README.md](../pc/README.md) tells you how to get the names of the textures.
+Refer to [textures.md](textures.md) for the `textures` folder.

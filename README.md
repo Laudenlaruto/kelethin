@@ -26,14 +26,39 @@ The game operates on a Mac with Apple silicon. No person has completed it from s
 4. Select **Disc Image**. Then select your `.iso` file.
 5. Select **Play**.
 
+## Start on Linux
+
+You must have a computer with an x86-64 processor and a Vulkan driver. We tested the program on Ubuntu 26.04 only, without a real graphics card.
+
+1. Install the tools:
+
+   ```bash
+   sudo apt install clang libsdl3-dev pkg-config python3
+   ```
+
+2. Build the program in the folder of this repository:
+
+   ```bash
+   pc/app/build.sh
+   ```
+
+3. Start the program:
+
+   ```bash
+   build/pc/champions
+   ```
+
+4. Select **Disc Image**. Then select your `.iso` file.
+5. Select **Play**.
+
 ## Documentation
 
 - [Build the program](docs/building.md)
 - [Controls](docs/controls.md)
 - [Co-op](docs/co-op.md)
-- [Your files](docs/files.md): saved games, settings and textures
+- [Your files](docs/files.md) and [replacement textures](docs/textures.md)
 - [Status and features](docs/status.md)
-- [How the port operates](pc/README.md)
+- For developers: [the port](pc/README.md), [tests](docs/testing.md), [code rules](docs/code-rules.md)
 
 ## License
 

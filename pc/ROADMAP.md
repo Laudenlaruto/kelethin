@@ -19,7 +19,7 @@ The goal: *Champions of Norrath* as a native game on most devices, with better g
 1. **No game data in the project.** Players bring their own disc.
 2. **Playable before better.** Extras too early hide real bugs.
 3. **Prepare for mods from stage 3 on:** files are loaded through one layer that something else can replace.
-4. **Code for the PC stands behind `FAYDARK_PC`** (see [README.md](README.md)), next to the original's, so that corrections can go back and forth with the decompilation.
+4. **Code for the PC stands behind `FAYDARK_PC`** (see [code-rules.md](../docs/code-rules.md)), next to the original's, so that corrections can go back and forth with the decompilation.
 
 ## Decisions
 

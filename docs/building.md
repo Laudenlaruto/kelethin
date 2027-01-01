@@ -29,7 +29,42 @@ You must have:
 
 ## Linux
 
-Refer to [pc/README.md](../pc/README.md).
+You must have:
+
+- A computer with an x86-64 processor.
+- A Vulkan driver for your graphics card.
+- Clang, SDL 3, `pkg-config` and Python 3.
+
+We tested the program on Ubuntu 26.04 only. The test computer did not have a real graphics card.
+
+1. Install the tools:
+
+   ```bash
+   sudo apt install clang libsdl3-dev pkg-config python3
+   ```
+
+   Other distributions can have different package names.
+
+2. Go to the folder of this repository. Then build the program:
+
+   ```bash
+   pc/app/build.sh
+   ```
+
+3. Start the program:
+
+   ```bash
+   build/pc/champions
+   ```
+
+4. Select **Disc Image**. Then select your `.iso` file.
+5. Select **Play**.
+
+If the file window does not open, give the disc image on the command line. The game then starts without the start screen:
+
+```bash
+build/pc/champions "/path/to/your game.iso"
+```
 
 ## Repository contents
 
@@ -42,5 +77,4 @@ Refer to [pc/README.md](../pc/README.md).
 
 Some comments in `src/` refer to files in `tools/` and `docs/`. Those files are in the decompilation project, not in this repository. We did not include the online lobby, the network libraries or the PlayStation 2 system libraries.
 
-- [pc/README.md](../pc/README.md) tells you how the port and its tests operate.
-- [pc/ROADMAP.md](../pc/ROADMAP.md) shows the plan.
+Refer to [pc/README.md](../pc/README.md) for the parts of the port.
