@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/../.." || exit 1
 if [ "$1" = one ]; then
     mkdir -p "$O/$2-card"
-    ASAN_OPTIONS=detect_container_overflow=0:allow_user_segv_handler=0 perl -e 'alarm shift; exec @ARGV' "${SECONDS_EACH:-110}" "$PROGRAM" "$IMAGE" --hidden --saves "$O/$2-card" --height 448 --fast --level "$2" \
+    ASAN_OPTIONS=detect_container_overflow=0:allow_user_segv_handler=0 perl -e 'alarm shift; exec @ARGV or die' "${SECONDS_EACH:-110}" "$PROGRAM" "$IMAGE" --hidden --saves "$O/$2-card" --height 448 --fast --level "$2" \
         --players "$PLAYERS" --random "$NUMBER" --frames "$FRAMES" $EXTRA > "$O/$2.txt" 2>&1
     echo "exit $?" >> "$O/$2.txt"
     exit 0
@@ -19,3 +19,4 @@ while read -r l; do
 done < $O/levels
 echo "$(grep -al '^exit 0' $O/*.txt | wc -l | tr -d ' ') of $(wc -l < $O/levels | tr -d ' ') levels went well for $FRAMES pictures with $PLAYERS player(s), random number $NUMBER"
 grep -ah -A2 'through a null' $O/*.txt | grep '^[01] ' | awk '{print $1, $4, $5, $6}' | paste - - | sort | uniq -c | sort -rn | head -n 30
+! grep -aL "^exit 0" $O/*.txt | grep -q .        # for other programs: did all go well?

@@ -8,3 +8,4 @@ xargs -P 6 -I{} sh -c './build/port/objecttest "$IMAGE" {} $RANDOM_LEVEL > $O/{}
 while read -r l; do r=$(grep "^$l .*objects" $O/$l.txt | tail -1); echo "${r:-$l CRASHED}"; done < $O/levels > $O/summary
 grep -v "the same$" $O/summary | cut -c1-240
 awk '/the same$/{n++} {o+=$2; p+=$4; b+=$6} END{print n+0 " of " NR " levels the same; " o " objects, " p " poses, " b " bones"}' $O/summary
+[ -s $O/summary ] && ! grep -qv "the same$" $O/summary

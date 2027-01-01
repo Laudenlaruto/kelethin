@@ -4,6 +4,8 @@ Most tests do the same work two times: with the port, and with the original Play
 
 Do not add game data or images of the game to the repository.
 
+After each push, GitHub builds the program on Linux and runs the tests that do not use the game (`.github/workflows/build.yml`).
+
 ## Usual tests
 
 Run this test after each change. It draws 24 frames of each level and compares all the draw lists:
@@ -66,6 +68,18 @@ All files on the disc, and the memory manager:
 
 ```bash
 port/link.py disctest port/disctest/*.cpp && port/disctest/check.py IMAGE
+```
+
+The engine math, compared with the original code. `FAYDARK` is the folder of the decompilation project after a build:
+
+```bash
+port/mathtest/build.sh FAYDARK && build/port/mathtest-newlib build/port/program.elf 1000 ps2
+```
+
+Saved games when the disk is full (this test does not use the game):
+
+```bash
+clang++ -std=c++20 -I. port/platform/test/card_test.cpp port/platform/whole.cpp -o build/card_test && build/card_test
 ```
 
 ## Memory errors

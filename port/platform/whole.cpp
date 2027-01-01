@@ -10,6 +10,7 @@
 #include <cstring>
 #include <ctime>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <filesystem>
 #include <map>
 #include <string>
@@ -88,7 +89,7 @@ NOTHING(sceScfGetLocalTimefromRTC)
 
 // ---------------------------------------------------------------- the memory card in the first slot. A command starts something, and sceMcSync gives its result once
 namespace {
-enum { NO_ENTRY = -4, DENIED = -5, NOT_EMPTY = -6, NO_CARD = -10 };
+enum { NO_ROOM = -3, NO_ENTRY = -4, DENIED = -5, NOT_EMPTY = -6, NO_CARD = -10 };
 struct Entry {                                  // sceMcTblGetDir
     unsigned char created[8], changed[8];       // -, second, minute, hour, day, month, year (2)
     unsigned size;
@@ -97,7 +98,9 @@ struct Entry {                                  // sceMcTblGetDir
     char name[32];
 };
 int command = 0, result = 0;
-std::map<int, FILE *> open_;
+// A file that is written goes into a hidden one beside it first and takes its place when it is closed: when the disk is full or the program ends meanwhile, the old one is still whole
+struct Open { FILE *f; files::path to, part; };         // part: empty for one that is only read
+std::map<int, Open> open_;
 std::vector<Entry> listing;
 size_t listed = 0;
 std::string folder[2];                          // sceMcChdir
@@ -203,13 +206,20 @@ int sceMcOpen(int port, int slot, const char *name, int mode)
     const bool exists = files::is_regular_file(p, bad);
     if (!exists && !(mode & 0x200))
         return answer(2, NO_ENTRY);
-    FILE *f = fopen(p.c_str(), !exists || mode & 0x400 ? "w+b" : mode & 2 ? "r+b" : "rb");
+    files::path part;
+    if (!exists || mode & (2 | 0x400)) {
+        part = p.parent_path() / ("." + p.filename().string() + ".part");
+        files::remove(part, bad);
+        if (exists && !(mode & 0x400) && !files::copy_file(p, part, bad))
+            return files::remove(part, bad), answer(2, NO_ROOM);
+    }
+    FILE *f = fopen((part.empty() ? p : part).c_str(), part.empty() ? "rb" : files::exists(part, bad) ? "r+b" : "w+b");
     if (!f)
         return answer(2, NO_ENTRY);
     int fd = 0;
     while (open_.count(fd))
         fd++;
-    open_[fd] = f;
+    open_[fd] = {f, p, part};
     return answer(2, fd);
 }
 int sceMcClose(int fd)
@@ -217,7 +227,17 @@ int sceMcClose(int fd)
     auto f = open_.find(fd);
     if (f == open_.end())
         return answer(3, NO_ENTRY);
-    fclose(f->second), open_.erase(f);
+    const Open o = f->second;
+    open_.erase(f);
+    bool good = o.part.empty() || (!fflush(o.f) && !fsync(fileno(o.f)));
+    good = !fclose(o.f) && good;
+    if (o.part.empty())
+        return answer(3, 0);
+    std::error_code bad;
+    if (good)
+        files::rename(o.part, o.to, bad);
+    if (!good || bad)
+        return files::remove(o.part, bad), answer(3, NO_ROOM);
     return answer(3, 0);
 }
 int sceMcSeek(int fd, int offset, int origin)
@@ -225,24 +245,31 @@ int sceMcSeek(int fd, int offset, int origin)
     auto f = open_.find(fd);
     if (f == open_.end())
         return answer(4, NO_ENTRY);
-    fseek(f->second, offset, origin);
-    return answer(4, int(ftell(f->second)));
+    fseek(f->second.f, offset, origin);
+    return answer(4, int(ftell(f->second.f)));
 }
 int sceMcRead(int fd, void *to, int size)
 {
     auto f = open_.find(fd);
-    return answer(5, f == open_.end() ? NO_ENTRY : int(fread(to, 1, size_t(size), f->second)));
+    return answer(5, f == open_.end() ? NO_ENTRY : int(fread(to, 1, size_t(size), f->second.f)));
 }
 int sceMcWrite(int fd, const void *from, int size)
 {
     auto f = open_.find(fd);
-    return answer(6, f == open_.end() ? NO_ENTRY : int(fwrite(from, 1, size_t(size), f->second)));
+    if (f == open_.end())
+        return answer(6, NO_ENTRY);
+    const int n = int(fwrite(from, 1, size_t(size), f->second.f));
+    if (n != size) {                            // the game gives up then, without closing it
+        std::error_code bad;
+        fclose(f->second.f), files::remove(f->second.part, bad), open_.erase(f);
+    }
+    return answer(6, n);
 }
 int sceMcFlush(int fd)
 {
     auto f = open_.find(fd);
     if (f != open_.end())
-        fflush(f->second);
+        fflush(f->second.f);
     return answer(10, f == open_.end() ? NO_ENTRY : 0);
 }
 int sceMcMkdir(int port, int slot, const char *name)

@@ -5,6 +5,7 @@
 
 Compiles what changed (build/port/obj), puts the game into a library, and links it with port/platform, port/data and the sources given. A name that nothing provides
 yet gets a stand-in that stops the program and says so; build/port/NAME.missing lists them. Data that is missing is an error: a stand-in would be read."""
+import fcntl
 import os
 import re
 import shlex
@@ -19,10 +20,11 @@ import check  # noqa: E402
 
 ROOT = check.ROOT
 MAC = sys.platform == "darwin"           # else Linux: clang and the GNU linker
+SYSTEM = ["-mmacosx-version-min=27.0"] if MAC else []       # the oldest that the program runs on, as port/app/bundle.sh says it
 CHECKED = "SANITIZE" in os.environ       # with checks of every access to memory, in a folder of its own: SANITIZE=address
 OUT = ROOT / "build" / ("port-" + os.environ["SANITIZE"] if CHECKED else "port")
 GAME = ["-DFAYDARK_PC", "-O1", "-g", "-fno-builtin", "-ffp-contract=off", "-fno-strict-aliasing", "-fwritable-strings", "-fwrapv", "-Wno-everything"]
-PARTS = [] if MAC else ["-ffunction-sections", "-fdata-sections"]           # so that the linker can leave out what nothing uses, as the Mac's does by itself
+PARTS = SYSTEM if MAC else ["-ffunction-sections", "-fdata-sections"]           # so that the linker can leave out what nothing uses, as the Mac's does by itself
 # On Linux the compiler writes only one of a constructor's two names where both would be the same; files that see the class another way ask for the other.
 OLD = ["-std=gnu++98"] if MAC else ["-std=gnu++98", "-Xclang", "-mno-constructor-aliases"]
 # marks and data of the PS2's program that only code for its hardware reads
@@ -59,7 +61,7 @@ def function_names():
 
 
 def link_mac(name, first, mine, library, stubs, last, libraries):
-    link = ["clang++", first, *mine, str(library), str(stubs), last, "-lz", *libraries, "-o", str(OUT / name), "-Wl,-dead_strip", *(["-fsanitize=" + os.environ["SANITIZE"]] if CHECKED else [])]
+    link = ["clang++", *SYSTEM, first, *mine, str(library), str(stubs), last, "-lz", *libraries, "-o", str(OUT / name), "-Wl,-dead_strip", *(["-fsanitize=" + os.environ["SANITIZE"]] if CHECKED else [])]
     r = subprocess.run(link, capture_output=True, text=True)
     missing = re.findall(r'(?m)^  "(.+)", referenced from:', subprocess.run([*link, "-Wl,-no_warn_duplicate_libraries"], capture_output=True, text=True,
                                                                             env={**os.environ, "LD_NO_DEMANGLE": "1"}).stderr) if r.returncode else []
@@ -158,7 +160,7 @@ def fresh(obj: Path, game: bool, command: str) -> bool:
     if not obj.exists() or not dep.exists() or not made.exists() or made.read_text() != command:
         return False
     t = obj.stat().st_mtime
-    if game and Path(cc.__file__).stat().st_mtime > t:
+    if game and max(Path(m.__file__).stat().st_mtime for m in (cc, cc.oldfold)) > t:
         return False
     files = dep.read_text().replace("\\\n", " ").split(":", 1)[1].split()
     return all(os.path.exists(ROOT / f) and os.stat(ROOT / f).st_mtime <= t for f in files)
@@ -184,6 +186,8 @@ def compile_one(job):
 def main():
     name, *own = sys.argv[1:]
     (OUT / "obj").mkdir(parents=True, exist_ok=True)
+    alone = open(OUT / "lock", "w")
+    fcntl.flock(alone, fcntl.LOCK_EX)     # another build at the same time would take the library away from this one: it waits
     game = game_files()
     math, renamed = math_library()
     plain = [x for x in renamed if re.fullmatch(r"-D(acos|asin|atan2|atan|sin|cos|tan|floor|ceil|fmod|exp|pow|sqrt|log|log10)f?=.*", x)]

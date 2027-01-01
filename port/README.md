@@ -4,7 +4,7 @@ This folder contains all the code that lets the game operate on a computer. The 
 
 | Folder | Contents |
 |---|---|
-| `app/` | The program: window, controllers, start screen and settings |
+| `app/` | The program: window and start screen (`main.cpp`), controllers (`pads.cpp`), settings, and options for tests (`testing.cpp`) |
 | `render/` | The renderer, which uses SDL 3 (Metal or Vulkan) |
 | `platform/` | Disc image, sound, saved games, memory and the number rules of the PlayStation 2 |
 | `engine/` | Replacements for the assembly code of the game |

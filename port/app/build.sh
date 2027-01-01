@@ -2,4 +2,4 @@
 # The program itself, on a Mac and on Linux: port/app/build.sh       -> build/port/champions
 set -e
 cd "$(dirname "$0")/../.."
-port/link.py champions port/app/main.cpp port/app/settings.cpp port/app/canvas.cpp port/app/letters.cpp port/render/programs.cpp port/render/gpu.cpp port/playtest/play_game.cpp port/reference/start_game.cpp port/graphics/gs.cpp port/graphics/vu1.cpp port/graphics/chain.cpp port/graphics/frame.cpp
+port/link.py champions port/app/main.cpp port/app/pads.cpp port/app/testing.cpp port/app/settings.cpp port/app/canvas.cpp port/app/letters.cpp port/render/programs.cpp port/render/gpu.cpp port/playtest/play_game.cpp port/reference/start_game.cpp port/graphics/gs.cpp port/graphics/vu1.cpp port/graphics/chain.cpp port/graphics/frame.cpp
