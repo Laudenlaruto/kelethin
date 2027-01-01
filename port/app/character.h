@@ -2,7 +2,7 @@
 #pragma once
 
 bool characterOpens(int player);        // the menu opens, for this player if he can be changed, else for the first who can; false: for nobody
-static const char *const classNames[] = {"Barbarian Warrior", "Erudite Cleric", "Dark Elf Shadow Knight", "Wood Elf Ranger", "High Elf Wizard"};
+static const char *const classNames[] = {"Barbarian Warrior", "High Elf Cleric", "Dark Elf Shadow Knight", "Wood Elf Ranger", "Erudite Wizard"};
 void characterSave();           // the whole game, as at a pillar; then characterSaves() gets it
 void characterSaves(const char *slot, int size);        // (main.cpp)
 struct CharacterRow { char name[64], value[128], about[400]; };
