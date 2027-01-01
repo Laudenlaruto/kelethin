@@ -206,6 +206,8 @@ struct Gpu::Inside {
     SDL_GPUTexture *over = nullptr;
     int overWidth = 0, overHeight = 0;
     SDL_GPUTexture *corner = nullptr;
+    std::vector<SDL_GPUTexture *> spriteTextures;
+    const std::vector<Sprite> *sprites = nullptr;
     int cornerWidth = 0, cornerHeight = 0;
     std::unordered_map<uint32_t, int> thisFrame;                // the game's textures that were looked up already
     struct New { int picture; std::vector<uint8_t> pixels; };
@@ -338,7 +340,7 @@ std::unique_ptr<Gpu> Gpu::open(SDL_Window *window, int width, int height, std::s
     if (window && !SDL_ClaimWindowForGPUDevice(i.device, window))
         return failed("the window cannot be drawn into");
     i.window = window;
-    i.choice = &gpu->choice, i.unwritten = &gpu->unwritten;
+    i.sprites = &gpu->sprites, i.choice = &gpu->choice, i.unwritten = &gpu->unwritten;
     i.width = width, i.height = height;
 
     // every shader in the languages that there are; the first that the device takes is used
@@ -481,7 +483,7 @@ Gpu::~Gpu()
         if (f)
             SDL_ReleaseGPUFence(in->device, f);
     in->painter.end();
-    for (auto *list : {&in->shadows, &in->copies})
+    for (auto *list : {&in->shadows, &in->copies, &in->spriteTextures})
       for (SDL_GPUTexture *t : *list)
         SDL_ReleaseGPUTexture(in->device, t);
     for (SDL_GPUTexture *t : {in->color, in->depth, in->shadowDepth, in->last, in->white, in->over, in->corner, in->fine, in->fineDepth})
@@ -568,6 +570,18 @@ void Gpu::corner(const std::vector<uint8_t> &pixels, int width, int height)
     in->cornerWidth = width, in->cornerHeight = height;
     if (in->corner)
         upload(in->device, in->corner, pixels.data(), width, height, false);
+}
+
+void Gpu::spritePictures(const std::vector<std::vector<uint8_t>> &pixels, int size)
+{
+    for (SDL_GPUTexture *t : in->spriteTextures)
+        SDL_ReleaseGPUTexture(in->device, t);
+    in->spriteTextures.clear();
+    for (const std::vector<uint8_t> &p : pixels) {
+        in->spriteTextures.push_back(in->make(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_SAMPLER, size, size));
+        if (in->spriteTextures.back())
+            upload(in->device, in->spriteTextures.back(), p.data(), size, size, false);
+    }
 }
 
 void Gpu::forget()
@@ -1205,6 +1219,22 @@ void Gpu::Inside::toScreen(SDL_GPUCommandBuffer *c, SDL_GPUTexture *screen, floa
         const float room = h / 60;
         const SDL_GPUViewport where = {room, h - room - float(cornerHeight), float(cornerWidth), float(cornerHeight), 0, 1};
         through(c, screen, corner, lay, SDL_GPU_LOADOP_LOAD, {1, 1, 1, 1, 1, 1, 1, 0}, &where);
+    }
+    if (!sprites->empty()) {                                    // all in one pass: on a phone each costs as much as the whole screen
+        SDL_GPUColorTargetInfo target = {};
+        target.texture = screen, target.load_op = SDL_GPU_LOADOP_LOAD, target.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(c, &target, 1, nullptr);
+        SDL_BindGPUGraphicsPipeline(pass, lay);
+        const float look[8] = {1, 1, 1, 1, 1, 1, 1, 0};
+        SDL_PushGPUVertexUniformData(c, 0, look, sizeof look), SDL_PushGPUFragmentUniformData(c, 0, look, sizeof look);
+        for (const Sprite &s : *sprites) {
+            if (size_t(s.picture) >= spriteTextures.size() || !spriteTextures[size_t(s.picture)])
+                continue;
+            const SDL_GPUViewport where = {s.x - s.size / 2, s.y - s.size / 2, s.size, s.size, 0, 1};
+            const SDL_GPUTextureSamplerBinding binding = {spriteTextures[size_t(s.picture)], samplers[1][0]};
+            SDL_SetGPUViewport(pass, &where), SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1), SDL_DrawGPUPrimitives(pass, 4, 1, 0, 0);
+        }
+        SDL_EndGPURenderPass(pass);
     }
 }
 

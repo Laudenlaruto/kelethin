@@ -4,7 +4,7 @@
 |---|---|
 | Mac with Apple silicon | The game operates, with sound, saved games and co-op. |
 | Linux (x86-64) | The program compiles and passes the tests. No person has used it with a real graphics card. |
-| Android | The game operates in an emulator, with a controller. No person has used it on a real device. See [Android](android.md). |
+| Android | The game operates in an emulator, with buttons on the screen or a controller. No person has used it on a real device. See [Android](android.md). |
 | Windows | Not started. |
 | Internet game | Not available. The original servers are closed. |
 

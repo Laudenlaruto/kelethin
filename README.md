@@ -1,10 +1,14 @@
 # Kelethin
 
-Kelethin is a native port of *Champions of Norrath* (PlayStation 2, 2004) for Mac and Linux. It does not use an emulator. One to four players can use one screen.
+Kelethin is a native port of *Champions of Norrath* (PlayStation 2, 2004) for Mac, Linux and Android. It does not use an emulator. One to four players can use one screen.
 
 **This repository does not contain game data.** You must have your own disc of the American version (SLUS-20565) as an `.iso` file.
 
 The game operates on a Mac with Apple silicon. No person has completed it from start to end. [Status](docs/status.md) gives the details.
+
+## Download
+
+The page [Releases](https://github.com/Laudenlaruto/kelethin/releases) has the finished program for Mac, Linux and Android. If there is no release for your system, build the program as shown below.
 
 ## Start on a Mac
 
@@ -54,7 +58,7 @@ You must have a computer with an x86-64 processor and a Vulkan driver. We tested
 ## Documentation
 
 - [Build the program](docs/building.md)
-- [Android](docs/android.md): a first version, for tests
+- [Android](docs/android.md)
 - [Controls](docs/controls.md)
 - [Character editor](docs/character-editor.md): change the level, the skills, the equipment and more
 - [Warp](docs/warp.md): go to each place of the story
@@ -63,6 +67,7 @@ You must have a computer with an x86-64 processor and a Vulkan driver. We tested
 - [Your files](docs/files.md) and [replacement textures](docs/textures.md)
 - [Status and features](docs/status.md)
 - [Roadmap](docs/roadmap.md)
+- [Releases](docs/releases.md): how to make one
 - For developers: [the port](port/README.md), [tests](docs/testing.md), [code rules](docs/code-rules.md)
 
 ## License

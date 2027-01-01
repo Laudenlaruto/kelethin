@@ -47,14 +47,14 @@ struct MenuAbout {              // what the first page tells
     int rate = 0;               // pictures a second of the display that the window is on; 0: not known
     std::string lastSaved = {};      // when the last game was saved, in a few words ("today, 09:38"); empty: `saves` is shown instead
     std::string complaint;      // about a file that was just chosen and is not it; the disc in use stays
-    std::vector<MenuRow> saved = {};    // the saved games, for the start screen's "Edit Character" and "Warp"
+    std::vector<MenuRow> saved = {};    // the saved games, for the start screen's "Edit Character"
     bool canSave = false;       // the pages in `more` have a line that saves the game
     std::string told;           // what came of it
     std::vector<MenuPage> more = {};    // the pages of a GameMenu: what is changed there is for the program to do (MenuWish::CHANGE)
     bool operator==(const MenuAbout &) const = default;
 };
 enum class GameMenu { CHARACTER, WARP, STORY };         // the menus over the running game that are not the settings: their pages are MenuAbout::more
-enum class MenuWish { NOTHING, PLAY, DISC, FOLDER, QUIT, CLOSED, CHANGE, EDIT, WARP, SAVE };      // EDIT, WARP: the saved game menuChange().row was chosen, for that menu
+enum class MenuWish { NOTHING, PLAY, DISC, FOLDER, QUIT, CLOSED, CHANGE, EDIT, SAVE, OTHER };      // EDIT: the saved game menuChange().row was chosen; OTHER: another menu over the running game, as with the button (menuChange().by: 0 Triangle, 1 Square)
 struct MenuChange { int page = 0, row = 0, by = 0; };       // by: -1 left, 1 right, 0 the button
 MenuChange menuChange();        // the last one
 

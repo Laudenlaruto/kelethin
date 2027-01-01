@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="faydark.champions" android:versionCode="1" android:versionName="0.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="faydark.champions">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x400003" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- saved games are kept when the app is removed, if the player wants that -->
-    <application android:label="Champions of Norrath" android:appCategory="game" android:hasFragileUserData="true" android:allowBackup="true"
+    <application android:label="Champions of Norrath" android:icon="@mipmap/icon" android:appCategory="game" android:hasFragileUserData="true" android:allowBackup="true"
         android:extractNativeLibs="false" android:enableOnBackInvokedCallback="false" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
         <activity android:name=".Kelethin" android:exported="true" android:launchMode="singleInstance" android:screenOrientation="sensorLandscape"
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">

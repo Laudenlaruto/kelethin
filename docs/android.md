@@ -7,7 +7,7 @@ The port runs on Android 10 or later, on a 64-bit ARM device with Vulkan. This v
 1. Copy the image of your own disc (`.iso`, American version) to the device.
 2. Install `Champions of Norrath.apk`. Android asks you to allow the installation.
 3. Start the app, select **Disc Image**, and select your image. The app remembers it.
-4. Connect a controller with Bluetooth or a cable. At this time you cannot play without a controller or a keyboard.
+4. Select **Play**. Use the [buttons on the screen](controls.md#touch-screen), or connect a controller with Bluetooth or a cable.
 
 The back gesture opens the settings. The app starts with 720 lines and jagged edges, because a phone is slower than a computer. You can change this in the settings.
 

@@ -134,10 +134,9 @@ std::vector<MenuPage> acts()
 void warps()
 {
     W = 1920, H = 1080, about = {"some.iso", "Ready", true, "None yet", "None"};
-    menuOpen(true), menuPicture(W, H, about, fresh), CHECK(click("Warp") == MenuWish::NOTHING && find("Play"));
+    menuOpen(true), menuPicture(W, H, about, fresh), CHECK(!find("Warp") && find("Play"));          // it belongs to the running game
     about.saved = {{"Tester", "High Elf Wizard, level 3", ""}};
-    menuOpen(true), menuPicture(W, H, about, fresh), click("Warp"), CHECK(chosen("Tester") && find("WARP"));
-    CHECK(press(&MenuInput::choose) == MenuWish::WARP), press(&MenuInput::back), CHECK(chosen("Warp"));
+    menuOpen(true), menuPicture(W, H, about, fresh);
     click("Edit Character"), CHECK(press(&MenuInput::choose) == MenuWish::EDIT), press(&MenuInput::back);
     CHECK(click("Saved Games") == MenuWish::FOLDER && click("Quit") == MenuWish::QUIT);
     about.more = acts(), about.canSave = true, menuOpenEditor(GameMenu::WARP), menuPicture(W, H, about, fresh);

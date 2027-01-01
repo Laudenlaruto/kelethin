@@ -4,7 +4,7 @@ Most tests do the same work two times: with the port, and with the original Play
 
 Do not add game data or images of the game to the repository.
 
-After each push, GitHub builds the program on Linux and runs the tests that do not use the game (`.github/workflows/build.yml`).
+GitHub runs the tests that do not use the game only for a [release](releases.md). Thus, run the tests yourself before you push.
 
 ## Usual tests
 
@@ -81,6 +81,8 @@ Saved games when the disk is full (this test does not use the game):
 ```bash
 clang++ -std=c++20 -I. port/platform/test/card_test.cpp port/platform/whole.cpp -o build/card_test && build/card_test
 ```
+
+The [buttons on a touch screen](controls.md#touch-screen), without a screen: the command is in the first line of `port/app/test/touch.cpp`. The menu: `port/app/test/menu.cpp`.
 
 ## Memory errors
 

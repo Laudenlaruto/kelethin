@@ -22,11 +22,11 @@ import check  # noqa: E402
 ROOT = check.ROOT
 ANDROID = "ANDROID" in os.environ        # for a phone: ANDROID=1, with Google's compiler (NDK) and SDL's package for Android in build/android (docs/android.md)
 MAC = sys.platform == "darwin" and not ANDROID      # else Linux: clang and the GNU linker
-TOOLS = str(next((ROOT / "build/android/sdk/ndk").glob("*/toolchains/llvm/prebuilt/*/bin"), "")) + "/" if ANDROID else ""
+TOOLS = str(next((ROOT / "build/android/sdk/ndk").glob("29*/toolchains/llvm/prebuilt/*/bin"), "")) + "/" if ANDROID else ""
 CC, CXX = (TOOLS + "aarch64-linux-android29-" + x if ANDROID else x for x in ("clang", "clang++"))           # 29: Android 10
 NM, AR = (TOOLS + "llvm-" + x if ANDROID else x for x in ("nm", "ar"))
 ARM = ANDROID or platform.machine() in ("arm64", "aarch64")
-SYSTEM = ["-mmacosx-version-min=27.0"] if MAC else []       # the oldest that the program runs on, as port/app/bundle.sh says it
+SYSTEM = ["-mmacosx-version-min=" + platform.mac_ver()[0].split(".")[0] + ".0"] if MAC else []       # the oldest that the program runs on, as port/app/bundle.sh says it: SDL from Homebrew is made for this one
 CHECKED = "SANITIZE" in os.environ       # with checks of every access to memory, in a folder of its own: SANITIZE=address
 OUT = ROOT / "build" / ("port" + ("-android" if ANDROID else "") + ("-" + os.environ["SANITIZE"] if CHECKED else ""))
 GAME = ["-DFAYDARK_PC", "-O1", "-g", "-fno-builtin", "-ffp-contract=off", "-fno-strict-aliasing", "-fwritable-strings", "-fwrapv", "-Wno-everything"]

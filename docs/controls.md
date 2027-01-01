@@ -29,7 +29,21 @@ These keys control the program:
 | Show or hide the performance display | F3 | F3 |
 | Change between window and full screen | Command + F, or F11 | F11 |
 
-With a controller, during the game:
+<a name="touch-screen"></a>
+
+## Touch screen
+
+On Android, the buttons of the controller are on the screen. On a computer with a touch screen, they come when you touch the screen. They go away when you push a button of a controller, and come back when you touch the screen.
+
+- The left stick comes to your thumb: touch the lower left part of the screen and move your thumb.
+- The small stick on the right side moves the camera. **Map** shows the map.
+- You can hold more than one button, and you can move your thumb from one button to the next.
+- In the menus of the program, one touch on a line does what the line says. The lower line of a menu opens the other menus: **Warp**, **Story** and **Character**.
+- The back gesture opens and closes the settings.
+
+## Shortcuts of a controller
+
+During the game:
 
 | Function | Buttons |
 |---|---|

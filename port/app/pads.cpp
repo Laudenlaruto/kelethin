@@ -1,6 +1,7 @@
 // Controllers and keyboard: who plays with what, and what is held down.
 #include "app.h"
 #include "settings.h"
+#include "touch.h"
 #include "../platform/host.h"
 
 #include <algorithm>
@@ -71,6 +72,8 @@ void stand(SDL_JoystickID id)
         }
 }
 
+bool besideKeys(SDL_JoystickID id) { return keysSeat < 0 || (seats[keysSeat].pad && SDL_GetGamepadID(seats[keysSeat].pad) == id); }
+
 void keysAreUsed()
 {
     if (keysSeat >= 0)
@@ -106,7 +109,7 @@ static unsigned buttonsOf(int player, float *axes)
         for (auto &key : keys)
             if (k[key.from] && !(SDL_GetModState() & SDL_KMOD_GUI) && !(key.from == SDL_SCANCODE_RETURN && SDL_GetModState() & SDL_KMOD_ALT))         // shortcuts are not for the game
                 b |= key.to;
-        b |= testButtons(player, true, axes);
+        b |= testButtons(player, true, axes) | touchHeld(axes);
         const float x = float(k[SDL_SCANCODE_D] || b & WALK_RIGHT) - float(k[SDL_SCANCODE_A] || b & WALK_LEFT), y = float(k[SDL_SCANCODE_S] || b & WALK_DOWN) - float(k[SDL_SCANCODE_W] || b & WALK_UP);
         const float both = x != 0 && y != 0 ? 0.7071f : 1;
         if (x != 0 || y != 0)

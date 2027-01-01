@@ -1,0 +1,104 @@
+# The program for everybody, for each system. Only for a tag like v1.2.3, and for a release, which makes its tag. What comes out is a draft: docs/releases.md
+name: Release
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+env:
+  SDL: 3.4.22
+
+jobs:
+  macos:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install sdl3 pkgconf
+      - run: VERSION=${GITHUB_REF_NAME#v} port/app/bundle.sh
+      - run: ditto -c -k --keepParent "build/Champions of Norrath.app" "Kelethin-$GITHUB_REF_NAME-macos-arm64.zip"
+      - uses: actions/upload-artifact@v7
+        with: {name: macos, path: Kelethin-*, if-no-files-found: error}
+
+  linux:
+    # not the newest one: the program asks for the C library of the system that it was made on, or a newer one
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compiler
+        run: |
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/llvm.asc > /dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update -q
+          sudo apt-get install -qy clang-21 zlib1g-dev cmake ninja-build pkg-config libasound2-dev libpulse-dev libpipewire-0.3-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
+            libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdrm-dev libgbm-dev libegl-dev libgles-dev libdbus-1-dev libibus-1.0-dev libudev-dev
+          echo /usr/lib/llvm-21/bin >> "$GITHUB_PATH"
+      - name: SDL
+        run: |
+          curl -fsSLO https://github.com/libsdl-org/SDL/releases/download/release-$SDL/SDL3-$SDL.tar.gz
+          echo "60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427  SDL3-$SDL.tar.gz" | sha256sum -c
+          tar xf SDL3-$SDL.tar.gz
+          cmake -S SDL3-$SDL -B sdl -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_STATIC=OFF
+          cmake --build sdl && sudo cmake --install sdl && sudo ldconfig
+      - name: Tests that need no game data
+        run: |
+          mkdir -p build
+          clang++ -std=c++20 -I. port/platform/test/card_test.cpp port/platform/whole.cpp -o build/card_test && build/card_test
+          clang++ -std=c++20 -O2 -I. port/app/test/menu.cpp port/app/settings.cpp port/app/canvas.cpp port/app/letters.cpp -o build/menu_test && build/menu_test
+          clang++ -std=c++20 -O1 $(pkg-config --cflags sdl3) -I. port/app/test/touch.cpp port/app/touch.cpp port/app/canvas.cpp port/app/letters.cpp -o build/touch_test && build/touch_test
+          python3 port/render/shaders.py --check
+      - name: AppImage
+        run: |
+          curl -fsSLo appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          curl -fsSLo runtime https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          printf '%s\n' "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool" "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime" | sha256sum -c
+          chmod +x appimagetool
+          APPIMAGETOOL=./appimagetool RUNTIME=./runtime SDL_LICENCE=SDL3-$SDL/LICENSE.txt port/app/appimage.sh
+          mv "build/Champions of Norrath.AppImage" "Kelethin-$GITHUB_REF_NAME-linux-x86_64.AppImage"
+      - uses: actions/upload-artifact@v7
+        with: {name: linux, path: Kelethin-*, if-no-files-found: error}
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Is the key there?
+        env:
+          KEY: ${{ secrets.ANDROID_KEY }}
+        run: '[ -n "$KEY" ] || { echo "::error::The secret ANDROID_KEY is missing, see docs/releases.md. With another key Android refuses the app as an update."; exit 1; }'
+      - uses: actions/checkout@v7
+      - name: Packages
+        run: |
+          yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager "ndk;29.0.14206865" "build-tools;36.0.0" "platforms;android-36" > /dev/null
+          mkdir -p build/android/sdl && ln -s "$ANDROID_HOME" build/android/sdk
+          curl -fsSLO https://github.com/libsdl-org/SDL/releases/download/release-$SDL/SDL3-devel-$SDL-android.zip
+          echo "803fe14168ce74c638b16a1188d845e893cc52f934795af4cd934861907c3907  SDL3-devel-$SDL-android.zip" | sha256sum -c
+          unzip -q SDL3-devel-$SDL-android.zip -d build/android/sdl
+          unzip -q build/android/sdl/SDL3-$SDL.aar -d build/android/sdl/aar
+      - name: App
+        env:
+          KEY: ${{ secrets.ANDROID_KEY }}
+        run: |
+          echo "$KEY" | base64 -d > build/android/key.jks
+          VERSION=${GITHUB_REF_NAME#v} port/app/apk.sh
+          mv "build/Champions of Norrath.apk" "Kelethin-$GITHUB_REF_NAME-android-arm64.apk"
+      - uses: actions/upload-artifact@v7
+        with: {name: android, path: Kelethin-*, if-no-files-found: error}
+
+  release:
+    needs: [macos, linux, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {path: files, merge-multiple: true}
+      - run: |
+          cd files && sha256sum Kelethin-* > SHA256SUMS.txt && cd ..
+          case "$GITHUB_REF_NAME" in *-*) PRE=--prerelease ;; esac
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft ${PRE:-} --title "Kelethin $GITHUB_REF_NAME" --generate-notes --notes-file .github/release.md
+          gh release upload "$GITHUB_REF_NAME" files/* --clobber

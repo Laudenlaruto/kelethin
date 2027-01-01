@@ -68,6 +68,10 @@ public:
     // Something that lies over the shown picture (RGBA with transparency), in the middle; empty: nothing
     void overlay(const std::vector<uint8_t> &pixels, int width, int height);
     void corner(const std::vector<uint8_t> &pixels, int width, int height);         // the same in the lower left corner, as large as it is, over everything
+    // Small square pictures over that, the buttons of a touch screen: handed over once, and then only told which of them is where
+    struct Sprite { int picture; float x, y, size; };        // its middle and how wide it is, in pixels of the window
+    std::vector<Sprite> sprites;
+    void spritePictures(const std::vector<std::vector<uint8_t>> &pixels, int size);
     double waited = 0;                                      // seconds that finish() and present() have spent waiting for the graphics card or the display
 
     int width() const;

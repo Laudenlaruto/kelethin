@@ -4,9 +4,11 @@ The **Warp** menu moves all players to a different place of the story. It shows 
 
 ## Open the menu
 
-- From the start screen: select **Warp**, then select a saved game. The game starts, and the menu opens.
-- With a controller, during the game: hold Select, then push Triangle.
-- With a keyboard, during the game: push F4, or Command + T on a Mac.
+The menu opens during the game:
+
+- With a controller or the [buttons on the screen](controls.md#touch-screen): hold Select, then push Triangle.
+- With a keyboard: push F4, or Command + T on a Mac.
+- From the settings: select **Warp** in the lower line.
 
 ## Go to a place
 

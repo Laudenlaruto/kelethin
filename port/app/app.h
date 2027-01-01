@@ -79,6 +79,7 @@ void sitAll();                              // the controllers that are there
 void sit(SDL_JoystickID id);                // one was connected
 void stand(SDL_JoystickID id);              // one is gone
 void seatKeys();                            // where the keyboard plays, as the settings have it
+bool besideKeys(SDL_JoystickID id);          // does this controller play for the one who has the keyboard and the buttons on the screen?
 void keysAreUsed();                         // whoever lost the controller beside the keyboard plays on with that
 unsigned held(float (&stick)[2]);           // by anybody, for the program's own menu; stick: the left ones
 int padNames(std::string &all);             // what is connected, for the first page; how many

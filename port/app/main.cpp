@@ -31,6 +31,7 @@
 #include "story.h"
 #include "saves.h"
 #include "settings.h"
+#include "touch.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -156,7 +157,34 @@ MenuInput mouse;                            // since the last turn
 bool menuKey = false, editorKey = false, warpKey = false;        // F1, F2, F4 was pressed
 std::vector<SavedGame> saved;               // what the start screen offers to edit
 std::string edited;                         // the file of the one that was chosen, as long as the editor may save it
-bool editorWaits = false, warpNext = false;     // until its level is there; it is the warp menu
+bool editorWaits = false;                   // until its level is there
+
+// The buttons on a touch screen: on a phone from the start, elsewhere from the first touch on, and until somebody takes a controller
+#ifdef __ANDROID__
+bool touchShown = true;
+#else
+bool touchShown = false;
+#endif
+void touchTurn(int w, int h)                // while nobody else draws
+{
+    static int made = 0;
+    gpu->sprites.clear();
+    if (!touchShown || menuIsOpen())
+        return touchClear();
+    SDL_Rect free = {0, 0, 0, 0};
+    const float d = SDL_GetWindowPixelDensity(window);
+    SDL_GetWindowSafeArea(window, &free);
+    const int left = int(float(free.x) * d);       // above and below Android keeps room for its own gestures, which the buttons do not mind
+    touchRoom({w, h, left, std::max(0, w - left - int(float(free.w) * d))});
+    if (made != touchSize()) {
+        std::vector<std::vector<uint8_t>> all;
+        for (Canvas &c : touchPictures())
+            all.push_back(std::move(c.pixels));
+        gpu->spritePictures(all, made = touchSize());
+    }
+    for (const TouchSprite &s : touchSprites())
+        gpu->sprites.push_back({s.picture, s.x, s.y, s.size});
+}
 
 void events()
 {
@@ -201,7 +229,24 @@ void events()
         case SDL_EVENT_GAMEPAD_ADDED:
             sit(e.gdevice.which);
             break;
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED: {
+            int w = 0, h = 0;
+            if (SDL_GetTouchDeviceType(e.tfinger.touchID) != SDL_TOUCH_DEVICE_DIRECT || menuIsOpen() || !SDL_GetWindowSizeInPixels(window, &w, &h))       // (the Mac's trackpad); menus take the finger as a mouse
+                break;
+            if (e.type == SDL_EVENT_FINGER_DOWN) {
+                keysAreUsed();
+                if (!std::exchange(touchShown, true))       // it only brings them back: nobody aims at what cannot be seen
+                    break;
+            }
+            touchFinger(e.tfinger.fingerID, e.type == SDL_EVENT_FINGER_DOWN ? Finger::DOWN : e.type == SDL_EVENT_FINGER_MOTION ? Finger::MOVES : Finger::UP, e.tfinger.x * float(w), e.tfinger.y * float(h));
+            break;
+        }
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            if (besideKeys(e.gbutton.which))        // who plays with that does not want them in the picture
+                touchShown = false, touchClear();
             if (static int first = 3; first > 0)
                 first--, note("controller button %s", SDL_GetGamepadStringForButton(SDL_GamepadButton(e.gbutton.button)));
             break;
@@ -209,6 +254,9 @@ void events()
         case SDL_EVENT_WINDOW_FOCUS_LOST: note("%s", "the window is behind"); break;
         case SDL_EVENT_GAMEPAD_REMOVED:
             stand(e.gdevice.which);
+#ifdef __ANDROID__
+            touchShown = true;
+#endif
             break;
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
             if (e.window.data1 > 0 && e.window.data2 > 0)
@@ -298,7 +346,9 @@ MenuWish menuTurn()
     MenuInput in = std::exchange(mouse, MenuInput());
     MenuWish wish = MenuWish::NOTHING;
     const bool edit = std::exchange(editorKey, false), warp = std::exchange(warpKey, false) || shortcut & TRIANGLE;
-    const unsigned way = menuIsOpen() ? fresh & (TRIANGLE | SQUARE) : 0;       // from any menu over the game to the others
+    static unsigned tapped = 0;             // the same by mouse or finger, in the turn before
+    const unsigned way = menuIsOpen() ? (fresh | tapped) & (TRIANGLE | SQUARE) : 0;       // from any menu over the game to the others
+    tapped = 0;
     if ((way || ((edit || warp) && !menuIsOpen())) && host.on && !title.on && characterOpens(0)) {
         const bool fromWarp = way & TRIANGLE && menuIsEditor() && menuWhich() == GameMenu::WARP;
         openGameMenu(fromWarp ? GameMenu::STORY : way & TRIANGLE || (!way && warp) ? GameMenu::WARP : GameMenu::CHARACTER);
@@ -309,9 +359,9 @@ MenuWish menuTurn()
         else
             menuOpen(false);
     } else if (editorWaits && !title.on && !menuIsOpen() && characterOpens(0)) {
-        openGameMenu(warpNext ? GameMenu::WARP : GameMenu::CHARACTER);
+        openGameMenu(GameMenu::CHARACTER);
     } else if (menuIsOpen()) {
-        in.up = fresh & UP, in.down = fresh & DOWN, in.left = fresh & LEFT, in.right = fresh & RIGHT, in.choose = fresh & (b & SELECT ? CROSS : CROSS | START), in.back = fresh & CIRCLE, in.previous = fresh & L1, in.next = fresh & R1;
+        in.up = fresh & UP, in.down = fresh & DOWN, in.left = fresh & LEFT, in.right = fresh & RIGHT, in.choose = fresh & (b & SELECT ? CROSS : CROSS | START), in.back = fresh & CIRCLE || toggle, in.previous = fresh & L1, in.next = fresh & R1;
         wish = menuInput(in, about);
         if (const MenuChange c = menuChange(); wish != MenuWish::CHANGE)
             ;
@@ -324,6 +374,8 @@ MenuWish menuTurn()
             characterChange(c.page, c.row, c.by), about.told = SAVE_TEXT;
         if (wish == MenuWish::SAVE)
             characterSave();
+        if (wish == MenuWish::OTHER)
+            tapped = menuChange().by ? SQUARE : TRIANGLE;
     }
     about.more.clear(), about.canSave = !edited.empty() && !title.on;
     if (menuIsOpen()) {
@@ -411,7 +463,11 @@ void lookAround()                           // the saved games and the controlle
                                                              : "The game starts where this one was saved, and the menu opens."});
     about.saves = games ? std::to_string(games) + (games == 1 ? " saved game" : " saved games") + when : "None yet";
     if (!padNames(about.controllers))
+#ifdef __ANDROID__
+        about.controllers = "None. The buttons are on the screen";
+#else
         about.controllers = "None. Keyboard: WASD to walk, Space, K, I and L for the buttons";
+#endif
 }
 
 void nextPicture()                          // of the screen before the game, for tests
@@ -585,9 +641,7 @@ void titleTurn()
             consider(chosen);
     }
     switch (wish) {
-    case MenuWish::WARP:
     case MenuWish::EDIT:
-        warpNext = wish == MenuWish::WARP;
         if (const size_t n = size_t(menuChange().row); n < saved.size())
             edited = saved[n].file;
         [[fallthrough]];
@@ -940,7 +994,7 @@ void show(int fresh, int red, int green, int blue, bool black)
     gpu->finish(each > 1 ? 1.0f / float(each) : timeOf);
     gpu->present(look), meterShown(each);
     int w = 0, h = 0;
-    screenSize(w, h), meterTurn(w, h, others + gpu->waited);
+    screenSize(w, h), meterTurn(w, h, others + gpu->waited), touchTurn(w, h);
     if (each > 1) {
         later.each = each, later.next = 2, later.look = look, later.from = tick;
         later.woken.notify_all();
