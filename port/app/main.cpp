@@ -164,6 +164,8 @@ void events()
                     keysAreUsed();
                 if (e.key.key == SDLK_F1 || (command && e.key.key == SDLK_COMMA))
                     menuKey = true;
+                if (e.key.key == SDLK_F3)
+                    chosenSettings.meter = !chosenSettings.meter, settingsSave();
                 if (e.key.key == SDLK_F11 || (e.key.key == SDLK_RETURN && e.key.mod & (SDL_KMOD_ALT | SDL_KMOD_GUI)) || (command && e.key.key == SDLK_F))
                     chosenSettings.screen = !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN), settingsSave();
             }
@@ -218,7 +220,7 @@ void showLater()
             SDL_DelayPrecise(Uint64((at - now) * 1e9));
         std::lock_guard<std::mutex> turn(later.mutex);
         gpu->again(float(later.next) / float(later.each));
-        gpu->present(later.look);
+        gpu->present(later.look), meterShown(later.each);
         if (++later.next > later.each)
             later.woken.notify_all();
     }
@@ -827,7 +829,7 @@ void blank()
     if (covered)
         next = now;
     if (!fast && !covered && next > now)
-        SDL_DelayPrecise(Uint64((next - now) * 1e9));
+        SDL_DelayPrecise(Uint64((next - now) * 1e9)), meterSlept(seconds() - now);
 }
 
 void show(int fresh, int red, int green, int blue, bool black)
@@ -850,9 +852,13 @@ void show(int fresh, int red, int green, int blue, bool black)
         return nextPicture();
     }
     look.fresh = 1 - std::pow(1 - std::clamp(look.fresh, 0.0f, 1.0f), 1.0f / float(each));
+    const double from = seconds();
     auto turn = drawing();
+    const double others = seconds() - from - gpu->waited;
     gpu->finish(each > 1 ? 1.0f / float(each) : timeOf);
-    gpu->present(look);
+    gpu->present(look), meterShown(each);
+    int w = 0, h = 0;
+    screenSize(w, h), meterTurn(w, h, others + gpu->waited);
     if (each > 1) {
         later.each = each, later.next = 2, later.look = look, later.from = tick;
         later.woken.notify_all();

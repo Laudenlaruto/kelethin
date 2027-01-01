@@ -45,6 +45,7 @@ const std::vector<Page> pages = {
     {"Game", {
         {"camera", "Camera", &s.camera, 100, "How far the camera stands from you.", {{80, "Nearer"}, {100, "As on the PS2"}, {115, "A little further away"}, {130, "Further away"}, {150, "Far away"}}},
         {"textures", "Textures", &s.textures, 0, "Sharp ones come from the folder \u201Ctextures\u201D beside your saved games; where one is missing, the original is shown.", {{0, "Original (PS2)"}, {1, "Sharp"}}},
+        {"meter", "Performance", &s.meter, 0, "Frame rate, late images and what the time goes into, in the corner. F3 changes it at any time.", {{0, "Hidden"}, {1, "Shown"}}},
         {"start", "This start screen", &s.start, 1, "Without it the program goes straight into the game. " SETTINGS_KEY " opens the settings there, too.", {{1, "Show it"}, {0, "Straight into the game"}}},
     }},
     {"Sound and controller", {

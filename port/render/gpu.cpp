@@ -131,9 +131,10 @@ struct Gpu::Inside {
     SDL_GPUTextureFormat deep = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;    // of the depths
     int width = 0, height = 0;
     float view = 1280, side = 0;                                // how much the picture shows of what the game draws, in its units, and how much of that is left of its own picture
-    SDL_GPUTexture *color = nullptr, *depth = nullptr, *shadow = nullptr, *shadowDepth = nullptr, *copy = nullptr, *last = nullptr, *white = nullptr;
+    SDL_GPUTexture *color = nullptr, *depth = nullptr, *shadowDepth = nullptr, *copy = nullptr, *last = nullptr, *white = nullptr;
     SDL_GPUTexture *fine = nullptr, *fineDepth = nullptr;       // the picture with four measuring points in every pixel, when edges are smooth; `color` is made from it
     bool canBeFine = false;
+    std::vector<SDL_GPUTexture *> shadows;                      // one for each that a picture has: all are drawn before the picture itself, which a change of target in the middle would slow down
     int shadowSize = 0;
     SDL_GPUSampler *samplers[2][2] = {}, *slanted[2] = {};      // linear, repeating; for the player's own textures, which have smaller ones of themselves: sharp on slanted ground, too
     SDL_GPUGraphicsPipeline *pipelines[3][2][3][2] = {};        // one measuring point, four, four and the texture at each of them; subtracting; depth: always, greater or equal, greater; writing depth
@@ -164,6 +165,7 @@ struct Gpu::Inside {
         uint32_t first, count;
         SDL_GPUTexture *bound;                                  // its texture, once the picture is complete
         bool own;                                               // which is one of the player's
+        int shadow;                                             // which of the shadows it draws or shows
         int copy[4];                                            // x, y, width, height; of triangles: the rectangle they are cut to
     };
     std::vector<Point> vertices;
@@ -184,7 +186,7 @@ struct Gpu::Inside {
     long followed = 0, absent = 0;
     void findBefore();
     void encode(SDL_GPUCommandBuffer *c, float time);
-    void through(SDL_GPUCommandBuffer *c, SDL_GPUTexture *to, SDL_GPUTexture *from, SDL_GPUGraphicsPipeline *with, SDL_GPULoadOp load, const float (&look)[8]);
+    void through(SDL_GPUCommandBuffer *c, SDL_GPUTexture *to, SDL_GPUTexture *from, SDL_GPUGraphicsPipeline *with, SDL_GPULoadOp load, const float (&look)[8], const SDL_GPUViewport *where = nullptr);
     void toScreen(SDL_GPUCommandBuffer *c, SDL_GPUTexture *screen, float w, float h);
     std::vector<uint8_t> read(SDL_GPUTexture *what, int w, int h);
     ps2::Vertex before[2];                                      // the last triangle's last two corners, for strips
@@ -202,6 +204,8 @@ struct Gpu::Inside {
     SDL_GPUGraphicsPipeline *lay = nullptr;                     // puts the overlay on the screen
     SDL_GPUTexture *over = nullptr;
     int overWidth = 0, overHeight = 0;
+    SDL_GPUTexture *corner = nullptr;
+    int cornerWidth = 0, cornerHeight = 0;
     std::unordered_map<uint32_t, int> thisFrame;                // the game's textures that were looked up already
     struct New { int picture; std::vector<uint8_t> pixels; };
     std::vector<New> fresh;
@@ -220,7 +224,8 @@ struct Gpu::Inside {
     int add(uint64_t name, std::vector<uint8_t> pixels, int w, int h, bool repeat);
     SDL_GPUTexture *make(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, int w, int h, SDL_GPUSampleCount points = SDL_GPU_SAMPLECOUNT_1);
     bool targets();
-    SDL_GPUTexture *textureOf(int n) const { return n >= 0 ? pictures[size_t(n)].texture : n == SHADOW ? shadow : n == COPY ? copy : white; }
+    SDL_GPUTexture *textureOf(int n) const { return n >= 0 ? pictures[size_t(n)].texture : n == COPY ? copy : white; }
+    bool oneMoreShadow();
 };
 
 Gpu::Gpu() : in(new Inside) {}
@@ -241,7 +246,10 @@ SDL_GPUTexture *Gpu::Inside::make(SDL_GPUTextureFormat format, SDL_GPUTextureUsa
 
 bool Gpu::Inside::targets()
 {
-    for (SDL_GPUTexture **t : {&color, &depth, &shadow, &shadowDepth, &copy, &last, &fine, &fineDepth}) {
+    for (SDL_GPUTexture *t : shadows)
+        SDL_ReleaseGPUTexture(device, t);
+    shadows.clear();
+    for (SDL_GPUTexture **t : {&color, &depth, &shadowDepth, &copy, &last, &fine, &fineDepth}) {
         if (*t)
             SDL_ReleaseGPUTexture(device, *t);
         *t = nullptr;
@@ -252,11 +260,10 @@ bool Gpu::Inside::targets()
     view = std::max(1280.0f, 960.0f * float(width) / float(height)), side = (view - 1280) / 2;
     color = make(rgba, both, width, height);
     depth = make(z, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);      // (the night looks at it)
-    shadow = make(rgba, both, shadowSize, shadowSize);
     shadowDepth = make(z, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, shadowSize, shadowSize);
     copy = make(rgba, both, std::max(1, int(128 * float(width) / view)), std::max(1, 128 * height / 448));
     last = make(rgba, both, width, height);
-    if (!color || !depth || !shadow || !shadowDepth || !copy || !last)
+    if (!color || !depth || !shadowDepth || !copy || !last || !oneMoreShadow())
         return false;
     if (choice->smoothEdges && canBeFine) {
         fine = make(rgba, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, width, height, SDL_GPU_SAMPLECOUNT_4);
@@ -270,7 +277,7 @@ bool Gpu::Inside::targets()
         }
     }
     SDL_GPUCommandBuffer *c = SDL_AcquireGPUCommandBuffer(device);
-    for (SDL_GPUTexture *t : {color, shadow, copy, last, fine}) {
+    for (SDL_GPUTexture *t : {color, copy, last, fine}) {
         if (!t)
             continue;
         SDL_GPUColorTargetInfo info = {};
@@ -289,6 +296,21 @@ bool Gpu::Inside::targets()
         SDL_EndGPURenderPass(SDL_BeginGPURenderPass(c, nullptr, 0, &info));
     }
     return SDL_SubmitGPUCommandBuffer(c);
+}
+
+// Another one, empty
+bool Gpu::Inside::oneMoreShadow()
+{
+    SDL_GPUTexture *t = make(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, shadowSize, shadowSize);
+    if (!t)
+        return false;
+    SDL_GPUCommandBuffer *c = SDL_AcquireGPUCommandBuffer(device);
+    SDL_GPUColorTargetInfo info = {};
+    info.texture = t, info.load_op = SDL_GPU_LOADOP_CLEAR, info.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_EndGPURenderPass(SDL_BeginGPURenderPass(c, &info, 1, nullptr));
+    SDL_SubmitGPUCommandBuffer(c);
+    shadows.push_back(t);
+    return true;
 }
 
 std::unique_ptr<Gpu> Gpu::open(SDL_Window *window, int width, int height, std::string *problem)
@@ -448,7 +470,9 @@ Gpu::~Gpu()
         if (f)
             SDL_ReleaseGPUFence(in->device, f);
     in->painter.end();
-    for (SDL_GPUTexture *t : {in->color, in->depth, in->shadow, in->shadowDepth, in->copy, in->last, in->white, in->over, in->fine, in->fineDepth})
+    for (SDL_GPUTexture *t : in->shadows)
+        SDL_ReleaseGPUTexture(in->device, t);
+    for (SDL_GPUTexture *t : {in->color, in->depth, in->shadowDepth, in->copy, in->last, in->white, in->over, in->corner, in->fine, in->fineDepth})
         if (t)
             SDL_ReleaseGPUTexture(in->device, t);
     for (auto &way : in->pipelines)
@@ -520,6 +544,18 @@ void Gpu::overlay(const std::vector<uint8_t> &pixels, int width, int height)
     in->over = in->make(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
     in->overWidth = width, in->overHeight = height;
     upload(in->device, in->over, pixels.data(), width, height, false);
+}
+
+void Gpu::corner(const std::vector<uint8_t> &pixels, int width, int height)
+{
+    if (in->corner)
+        SDL_ReleaseGPUTexture(in->device, in->corner), in->corner = nullptr;
+    if (pixels.empty())
+        return;
+    in->corner = in->make(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
+    in->cornerWidth = width, in->cornerHeight = height;
+    if (in->corner)
+        upload(in->device, in->corner, pixels.data(), width, height, false);
 }
 
 void Gpu::forget()
@@ -924,9 +960,12 @@ void Gpu::Inside::findBefore()
 void Gpu::Inside::encode(SDL_GPUCommandBuffer *c, float time)
 {
     SDL_GPURenderPass *pass = nullptr;
-    int target = NONE, pipeline = -1;
+    int target = NONE, shadow = 0, pipeline = -1;
     const bool four = fine && !night.on;                        // (the night looks at the depths, which only the plain picture keeps for others)
-    for (const Step &s : drawn) {
+    for (int shadowsFirst = 1; shadowsFirst >= 0; shadowsFirst--)
+      for (const Step &s : drawn) {
+        if ((s.target == SHADOW) != bool(shadowsFirst))
+            continue;
         if (s.target == COPY) {                                 // a part of the picture becomes a texture (heat, distortion)
             if (pass)
                 SDL_EndGPURenderPass(pass), pass = nullptr, target = NONE;
@@ -949,11 +988,11 @@ void Gpu::Inside::encode(SDL_GPUCommandBuffer *c, float time)
         }
         if (!s.count || s.target == NONE)
             continue;
-        if (!pass || target != s.target) {
+        if (!pass || target != s.target || (target == SHADOW && shadow != s.shadow)) {
             if (pass)
                 SDL_EndGPURenderPass(pass);
             SDL_GPUColorTargetInfo into = {};
-            into.texture = s.target == MAIN ? color : shadow;
+            into.texture = s.target == MAIN ? color : shadows[size_t(s.shadow)];
             into.load_op = SDL_GPU_LOADOP_LOAD, into.store_op = SDL_GPU_STOREOP_STORE;
             if (s.target == MAIN && four)                       // and `color` from it each time: a copy may come next
                 into.texture = fine, into.resolve_texture = color, into.store_op = SDL_GPU_STOREOP_RESOLVE_AND_STORE;
@@ -965,7 +1004,7 @@ void Gpu::Inside::encode(SDL_GPUCommandBuffer *c, float time)
             SDL_GPUBufferBinding corners = {points, 0}, numbers = {indices, 0};
             SDL_BindGPUVertexBuffers(pass, 0, &corners, 1);
             SDL_BindGPUIndexBuffer(pass, &numbers, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-            target = s.target, pipeline = -1;
+            target = s.target, shadow = s.shadow, pipeline = -1;
             // the PS2 draws a pixel when its corner lies in the triangle, not its middle
             const float w = target == MAIN ? view : 128, h = target == MAIN ? 448 : 128;
             const float scale[8] = {2 / w, -2 / h, 1 / w - 1 + (target == MAIN ? 2 * side / w : 0), 1 - 1 / h, time, 0, 0, 0};
@@ -1065,14 +1104,22 @@ void Gpu::finish(float time)
 
     i.ownOnes();                                            // not before: what is fresh goes into the textures of the game's own size
     std::swap(i.drawn, i.steps);
-    for (Inside::Step &s : i.drawn)
-        s.bound = i.textureOf(s.picture), s.own = s.picture >= 0 && i.pictures[size_t(s.picture)].own;
+    int shadow = -1, before = MAIN;
+    for (Inside::Step &s : i.drawn) {
+        if (s.target == SHADOW && before != SHADOW && size_t(++shadow) >= i.shadows.size() && !i.oneMoreShadow())
+            shadow--;
+        before = s.target, s.shadow = std::max(shadow, 0);
+        s.bound = s.picture == SHADOW ? i.shadows[size_t(s.shadow)] : i.textureOf(s.picture), s.own = s.picture >= 0 && i.pictures[size_t(s.picture)].own;
+    }
     i.night = night, i.between = between;
     i.encode(c, time), i.at = time;
     // Not more than two pictures wait for the card: where no window slows the game down, their memory would grow without end
     SDL_GPUFence *&oldest = i.sent[i.frame % 2];
-    if (oldest)
+    if (oldest) {
+        const Uint64 from = SDL_GetTicksNS();
         SDL_WaitForGPUFences(i.device, true, &oldest, 1), SDL_ReleaseGPUFence(i.device, oldest);
+        waited += double(SDL_GetTicksNS() - from) * 1e-9;
+    }
     oldest = SDL_SubmitGPUCommandBufferAndAcquireFence(c);
     i.thisFrame.clear();
     std::swap(i.vertices, i.verticesBefore), std::swap(i.pieces, i.piecesBefore);
@@ -1096,12 +1143,14 @@ void Gpu::finish(float time)
 }
 
 // A whole target through one of the two simple programs
-void Gpu::Inside::through(SDL_GPUCommandBuffer *c, SDL_GPUTexture *to, SDL_GPUTexture *from, SDL_GPUGraphicsPipeline *with, SDL_GPULoadOp load, const float (&look)[8])
+void Gpu::Inside::through(SDL_GPUCommandBuffer *c, SDL_GPUTexture *to, SDL_GPUTexture *from, SDL_GPUGraphicsPipeline *with, SDL_GPULoadOp load, const float (&look)[8], const SDL_GPUViewport *where)
 {
     SDL_GPUColorTargetInfo target = {};
     target.texture = to, target.load_op = load, target.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(c, &target, 1, nullptr);
     SDL_BindGPUGraphicsPipeline(pass, with);
+    if (where)
+        SDL_SetGPUViewport(pass, where);
     SDL_GPUTextureSamplerBinding binding = {from, samplers[from != over][0]};
     SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
     SDL_PushGPUVertexUniformData(c, 0, look, sizeof look);
@@ -1118,6 +1167,11 @@ void Gpu::Inside::toScreen(SDL_GPUCommandBuffer *c, SDL_GPUTexture *screen, floa
     if (over) {                                                 // as large as fits; it is made for this size
         const float times = std::min(w / float(overWidth), h / float(overHeight));
         through(c, screen, over, lay, SDL_GPU_LOADOP_LOAD, {1, 1, 1, 1, times * float(overWidth) / w, times * float(overHeight) / h, 1, 0});
+    }
+    if (corner) {
+        const float room = h / 60;
+        const SDL_GPUViewport where = {room, h - room - float(cornerHeight), float(cornerWidth), float(cornerHeight), 0, 1};
+        through(c, screen, corner, lay, SDL_GPU_LOADOP_LOAD, {1, 1, 1, 1, 1, 1, 1, 0}, &where);
     }
 }
 
@@ -1140,7 +1194,10 @@ bool Gpu::present(const Look &look)
     SDL_GPUTexture *screen = nullptr;
     Uint32 w = 0, h = 0;
     const bool seen = i.window && !(SDL_GetWindowFlags(i.window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED));
-    if (seen && SDL_WaitAndAcquireGPUSwapchainTexture(c, i.window, &screen, &w, &h) && screen)
+    const Uint64 from = SDL_GetTicksNS();
+    const bool got = seen && SDL_WaitAndAcquireGPUSwapchainTexture(c, i.window, &screen, &w, &h) && screen;
+    waited += double(SDL_GetTicksNS() - from) * 1e-9;
+    if (got)
         i.toScreen(c, screen, float(w), float(h)), shown = true;
     SDL_SubmitGPUCommandBuffer(c);
     return shown;

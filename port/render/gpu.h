@@ -67,6 +67,8 @@ public:
     void refresh();                                         // the same size again, with new choices
     // Something that lies over the shown picture (RGBA with transparency), in the middle; empty: nothing
     void overlay(const std::vector<uint8_t> &pixels, int width, int height);
+    void corner(const std::vector<uint8_t> &pixels, int width, int height);         // the same in the lower left corner, as large as it is, over everything
+    double waited = 0;                                      // seconds that finish() and present() have spent waiting for the graphics card or the display
 
     int width() const;
     int height() const;

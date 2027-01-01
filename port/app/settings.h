@@ -19,6 +19,7 @@ struct Settings {
     int rumble = 1;
     int keys = 0;               // the keyboard: 0 plays with the first player, 1 is a player of its own
     int volume = 100;
+    int meter = 0;              // how fast everything goes, in the corner (F3)
     int start = 1;              // the screen before the game: 0 straight into the game
 };
 extern Settings chosenSettings;

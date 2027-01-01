@@ -84,6 +84,11 @@ int padNames(std::string &all);             // what is connected, for the first 
 bool pad(int player, uint8_t *data);        // for the game: Host::pad and Host::rumble
 void rumble(int player, int small, int big);
 
+// ---------------------------------------------------------------- meter.cpp; all but the first only while nobody else draws
+void meterSlept(double time);               // the game had nothing to do
+void meterShown(int each);                  // a picture was shown, one of so many for each of the game's
+void meterTurn(int width, int height, double waits);    // a picture of the game is through; the size of the window, and how long it waited for the graphics
+
 // ---------------------------------------------------------------- testing.cpp
 extern long titleUntil;                     // TITLE_UNTIL: plays at that picture, and the pictures and --press count from the game's first one on
 extern unsigned randomSeed;                 // --random: somebody who tries everything
