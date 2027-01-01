@@ -68,6 +68,7 @@ std::vector<Spot> spots;
 
 std::vector<MenuPage> more;                     // MenuAbout::more
 bool picking = false, editing = false;          // in place of the settings: which saved game to edit, and the editor
+bool warping = false;                           // both for the warp menu
 MenuPage picks = {"Which saved game?", {}};
 bool canSave = false;
 MenuChange asked;
@@ -75,17 +76,17 @@ int pageCount() { return picking ? 1 : int(editing ? more.size() : pages.size())
 bool ownPage() { return !picking && !editing; }
 const MenuPage &morePage() { return picking ? picks : more[size_t(page)]; }
 
-const char *const entries[] = {"Play", "Disc Image", "Settings", "Edit Character", "Saved Games", "Quit"};
-const int ENTRIES = 6, EDIT = 3;
+const char *const entries[] = {"Play", "Disc Image", "Settings", "Edit Character", "Warp", "Saved Games", "Quit"};
+const int ENTRIES = 7, EDIT = 3, WARP = 4;
 
-bool saveLine() { return canSave && editing; }
+bool saveLine() { return canSave && editing && !warping; }
 int rows() { return ownPage() ? int(pages[size_t(page)].items.size()) : int(morePage().rows.size()); }
 int count() { return settings ? rows() + (ownPage() || saveLine() ? 2 : 1) : ENTRIES; }      // below the settings: everything as on the PS2; back
 void know(const MenuAbout &about)
 {
     more = about.more, picks.rows = about.saved, canSave = about.canSave;
     if (editing && more.empty())                // the character cannot be changed any more
-        open = editing = false, page = line = 0;
+        open = editing = warping = false, page = line = 0;
     line = std::min(line, count() - 1);
 }
 int place(const Item &i)
@@ -346,7 +347,7 @@ struct Ground { std::string name; std::vector<uint8_t> pixels; std::vector<MenuT
 void drawGround(float top)
 {
     std::ostringstream name;
-    name << canvas.width << ' ' << canvas.height << ' ' << before << ' ' << settings << ' ' << picking << editing;
+    name << canvas.width << ' ' << canvas.height << ' ' << before << ' ' << settings << ' ' << picking << editing << warping;
     if (ground.name == name.str()) {
         canvas.pixels = ground.pixels, texts = ground.texts;
         return;
@@ -376,7 +377,7 @@ void drawGround(float top)
     float end = 0, low = 0;                     // of the last line
     if (settings) {
         bases = {top + 170 * u}, low = bases[0];
-        const char *const title = picking ? "CHARACTERS" : editing ? "CHARACTER" : "SETTINGS";
+        const char *const title = warping ? "WARP" : picking ? "CHARACTERS" : editing ? "CHARACTER" : "SETTINGS";
         end = capitals(m, x - 2 * u, low, title, big, small);
         texts.push_back({title, x, low - big, end - x, big * 1.04f});
     } else {
@@ -440,7 +441,7 @@ void drawFirst(float top, const MenuAbout &about)
     const float u = unit, x = LEFT * u, step = 64 * u, more = 16 * u, first = top + 552 * u;      // the chosen line has more room below it
     for (int k = 0; k < ENTRIES; k++) {
         const float y = first + float(k) * step + (k > line ? more : 0);
-        const bool here = k == line, can = k == EDIT ? about.good && !about.saved.empty() : k != 0 || about.good;
+        const bool here = k == line, can = k == EDIT || k == WARP ? about.good && !about.saved.empty() : k != 0 || about.good;
         spots.push_back({x - 30 * u, y - 48 * u, 490 * u, step, k, 0});
         if (here) {
             const Style s = {Face::TEXT, 62 * u, can ? Ink::CHOSEN : Ink::QUIET, 0, 0.030f};
@@ -539,7 +540,7 @@ void drawSettings(float top, const MenuAbout &now)
         Style s = plain, arrow = {Face::TEXT, plain.size * 1.25f, here ? Ink::GOLD : Ink::QUIET};
         s.ink = here ? Ink::PAGE : Ink::PALE;
         write(value, y, items[size_t(k)].value, s);
-        if (picking)
+        if (picking || (warping && items[size_t(k)].value.empty()))
             continue;
         const float before = value - plain.size * 0.95f, half = plain.size;
         write(before, y, "\u2039", arrow), write(end, y, "\u203A", arrow);
@@ -548,19 +549,25 @@ void drawSettings(float top, const MenuAbout &now)
     // what the line is about, and the keys
     const float from = y - step + 44 * u, last = float(canvas.height) - 52 * u, wide = std::min(float(canvas.width) - 2 * x, std::max(1060 * u, end - x));
     const std::string about = line < own ? items[size_t(line)].about : line == own && saveLine() ? now.told : line == own && ownPage() ? "Sets the picture, the camera and the sound to what comes closest to the original. Window or whole screen stays." : "";
-    const std::vector<Fact> keys = picking ? std::vector<Fact>{{"Choose", "Cross or Enter"}, {"Back", "Circle or Esc"}} : std::vector<Fact>{{"Change", "left, right"}, {"Another page", "L1, R1 or Q, E"}, {"Back", "Circle or Esc"}};
+    std::vector<Fact> keys = picking ? std::vector<Fact>{{"Choose", "Cross or Enter"}, {"Back", "Circle or Esc"}} : warping ? std::vector<Fact>{{"Go there", "Cross or Enter"}, {"Another act", "L1, R1 or Q, E"}, {"Back", "Circle or Esc"}} : std::vector<Fact>{{"Change", "left, right"}, {"Another page", "L1, R1 or Q, E"}, {"Back", "Circle or Esc"}};
+    const float across = float(canvas.width) - 2 * x;
+    if (!before && ownPage()) {
+        keys.insert(keys.end(), {{"Warp", "Triangle or I"}, {"Character", "Square or K"}});
+        if (drawFacts(keys, 0, 0, px(22, 12.5f), across, false) > 1)     // a second line would cost the room of all of them
+            keys.resize(3);
+    }
     for (float k = 1;; k *= 0.94f) {
         const Style s = {Face::ITALIC, px(28, 13.5f) * k, Ink::PALE, 0, 0.012f};
         const std::vector<std::string> lines = wrapped(about, s, wide);
         const float small = px(22, 12.5f) * k, high = float(lines.size()) * s.size * 1.3f;
-        const int rows = drawFacts(keys, x + 3 * u, last, small, wide, false);
+        const int rows = drawFacts(keys, x + 3 * u, last, small, across, false);
         const bool both = from + high + float(rows) * small * LINE <= last + small * 0.3f;
         if (!both && from + high > float(canvas.height) - 12 * u && k > 0.1f)
             continue;
         for (size_t n = 0; n < lines.size(); n++)
             write(x + 4 * u, from + float(n) * s.size * 1.3f + s.size * 0.9f, lines[n], s);
         if (both)                               // in a very low window the keys are left out
-            drawFacts(keys, x + 3 * u, last, small, wide, true);
+            drawFacts(keys, x + 3 * u, last, small, across, true);
         break;
     }
 }
@@ -592,9 +599,10 @@ void settingsLoad(const std::string &name)
 }
 bool settingsChanged() { return std::exchange(changed, false); }
 
-void menuOpen(bool beforeGame, int at) { picking = editing = false, page = std::min(page, int(pages.size()) - 1), open = redraw = true, before = beforeGame, settings = !beforeGame, line = first = at; }
-void menuOpenEditor() { menuOpen(false), editing = true, page = 0; }
+void menuOpen(bool beforeGame, int at) { picking = editing = warping = false, page = std::min(page, int(pages.size()) - 1), open = redraw = true, before = beforeGame, settings = !beforeGame, line = first = at; }
+void menuOpenEditor(bool warp) { menuOpen(false), editing = true, warping = warp, page = 0; }
 bool menuIsEditor() { return open && editing; }
+bool menuIsWarp() { return menuIsEditor() && warping; }
 void menuClose() { open = false; }
 bool menuIsOpen() { return open; }
 MenuChange menuChange() { return asked; }
@@ -640,13 +648,13 @@ MenuWish menuInput(const MenuInput &in, const MenuAbout &about)
         if (in.previous || in.next)
             return toPage(page + (in.next ? 1 : -1)), MenuWish::NOTHING;
         if (in.back || (choose && line == count() - 1)) {
-            settings = picking = false;
+            settings = picking = warping = false;
             if (!before)
                 return open = false, MenuWish::CLOSED;
             line = first;
         } else if (picking) {
             if (choose && line < own)
-                return asked = {0, line, 0}, MenuWish::EDIT;
+                return asked = {0, line, 0}, warping ? MenuWish::WARP : MenuWish::EDIT;
         } else if (choose && line == own)
             return saveLine() ? MenuWish::SAVE : (original(), MenuWish::NOTHING);
         else if (line < own && !ownPage() && (in.left || in.right || choose))
@@ -663,11 +671,12 @@ MenuWish menuInput(const MenuInput &in, const MenuAbout &about)
     case 1: return MenuWish::DISC;
     case 2: settings = true, line = 0; break;
     case EDIT:
+    case WARP:
         if (about.good && !about.saved.empty())
-            settings = picking = true, line = page = 0;
+            settings = picking = true, warping = line == WARP, line = page = 0;
         break;
-    case 4: return MenuWish::FOLDER;
-    case 5: return MenuWish::QUIT;
+    case 5: return MenuWish::FOLDER;
+    case 6: return MenuWish::QUIT;
     }
     return MenuWish::NOTHING;
 }

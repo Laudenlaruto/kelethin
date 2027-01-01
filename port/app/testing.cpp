@@ -38,11 +38,11 @@ static bool randomPaused = false;
 unsigned randomSeed = 0;                    // --random: somebody who tries everything
 
 struct Press { long from, to; unsigned buttons; int pad; };      // pad: 1 to 4, a controller that only tests have; 0 the keyboard
-enum { PLUG = 1 << 24, PULL = 1 << 25 };                        // that controller is connected, disconnected
+enum { PLUG = 1 << 24, PULL = 1 << 25, F2 = 1 << 26, F4 = 1 << 27 };                        // that controller is connected, disconnected
 static std::vector<Press> presses;
 static const std::map<std::string, unsigned> names = {{"l2", L2}, {"r2", R2}, {"l1", L1}, {"r1", R1}, {"triangle", TRIANGLE}, {"circle", CIRCLE}, {"cross", CROSS}, {"square", SQUARE}, {"select", SELECT},
                                                {"l3", L3}, {"r3", R3}, {"start", START}, {"up", UP}, {"right", RIGHT}, {"down", DOWN}, {"left", LEFT},
-                                               {"walkup", WALK_UP}, {"walkdown", WALK_DOWN}, {"walkleft", WALK_LEFT}, {"walkright", WALK_RIGHT}, {"plug", PLUG}, {"pull", PULL}};
+                                               {"walkup", WALK_UP}, {"walkdown", WALK_DOWN}, {"walkleft", WALK_LEFT}, {"walkright", WALK_RIGHT}, {"plug", PLUG}, {"pull", PULL}, {"f2", F2}, {"f4", F4}};
 
 void parsePresses(const char *text)
 {
@@ -73,6 +73,14 @@ void pretend()                              // the controllers that only tests h
 {
     static SDL_JoystickID ids[5] = {};
     static SDL_Joystick *pads[5] = {};
+    static long last = -1;
+    for (const Press &p : presses)
+        if (p.buttons & (F2 | F4) && pictures == p.from && pictures != last) {
+            SDL_Event e = {};
+            e.type = SDL_EVENT_KEY_DOWN, e.key.key = p.buttons & F2 ? SDLK_F2 : SDLK_F4;
+            SDL_PushEvent(&e);
+        }
+    last = pictures;
     for (int n = 1; n < 5; n++) {
         unsigned b = 0;
         for (const Press &p : presses)
@@ -130,7 +138,7 @@ unsigned testButtons(int player, bool keys, float *axes)
     unsigned b = 0;
     if (keys) {
         for (const Press &p : presses)
-            if (!p.pad && !(title.on && titleUntil) && pictures >= p.from && pictures < p.to)
+            if (!p.pad && p.buttons < PLUG && !(title.on && titleUntil) && pictures >= p.from && pictures < p.to)
                 b |= p.buttons;
         return b;
     }

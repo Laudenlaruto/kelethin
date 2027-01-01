@@ -26,6 +26,7 @@
 #include "../render/gpu.h"
 #include "app.h"
 #include "character.h"
+#include "warp.h"
 #include "saves.h"
 #include "settings.h"
 
@@ -149,10 +150,10 @@ void picked(void *, const char *const *files, int)
 }
 
 MenuInput mouse;                            // since the last turn
-bool menuKey = false, editorKey = false;    // F1, F2 was pressed
+bool menuKey = false, editorKey = false, warpKey = false;        // F1, F2, F4 was pressed
 std::vector<SavedGame> saved;               // what the start screen offers to edit
 std::string edited;                         // the file of the one that was chosen, as long as the editor may save it
-bool editorWaits = false;                   // until its level is there
+bool editorWaits = false, warpNext = false;     // until its level is there; it is the warp menu
 
 void events()
 {
@@ -171,6 +172,8 @@ void events()
                     menuKey = true;
                 if (e.key.key == SDLK_F2 || (command && e.key.key == SDLK_E))
                     editorKey = true;
+                if (e.key.key == SDLK_F4 || (command && e.key.key == SDLK_T))
+                    warpKey = true;
                 if (e.key.key == SDLK_F3)
                     chosenSettings.meter = !chosenSettings.meter, settingsSave();
                 if (e.key.key == SDLK_F11 || (e.key.key == SDLK_RETURN && e.key.mod & (SDL_KMOD_ALT | SDL_KMOD_GUI)) || (command && e.key.key == SDLK_F))
@@ -282,30 +285,35 @@ MenuWish menuTurn()
     const bool toggle = std::exchange(menuKey, false) || both;
     MenuInput in = std::exchange(mouse, MenuInput());
     MenuWish wish = MenuWish::NOTHING;
-    if (std::exchange(editorKey, false) && host.on && !title.on && !menuIsOpen() && characterOpens(0))
-        menuOpenEditor();
+    const bool edit = std::exchange(editorKey, false), warp = std::exchange(warpKey, false);
+    const unsigned way = menuIsOpen() ? fresh & (TRIANGLE | SQUARE) : 0;       // from any menu over the game, for who has only a controller
+    if ((way || ((edit || warp) && !menuIsOpen())) && host.on && !title.on && characterOpens(0))
+        menuOpenEditor(way ? way & TRIANGLE : warp);
     else if (toggle && host.on && !title.on) {
         if (menuIsOpen())
             menuClose(), wish = MenuWish::CLOSED;
         else
             menuOpen(false);
     } else if (editorWaits && !title.on && !menuIsOpen() && characterOpens(0)) {
-        menuOpenEditor(), editorWaits = false;
+        menuOpenEditor(warpNext), editorWaits = false;
     } else if (menuIsOpen()) {
         in.up = fresh & UP, in.down = fresh & DOWN, in.left = fresh & LEFT, in.right = fresh & RIGHT, in.choose = fresh & (CROSS | START), in.back = fresh & CIRCLE, in.previous = fresh & L1, in.next = fresh & R1;
         wish = menuInput(in, about);
-        if (const MenuChange c = menuChange(); wish == MenuWish::CHANGE)
+        if (const MenuChange c = menuChange(); wish == MenuWish::CHANGE && menuIsWarp()) {
+            if (warpChange(c.page, c.row, c.by))
+                menuClose(), wish = MenuWish::CLOSED;
+        } else if (wish == MenuWish::CHANGE)
             characterChange(c.page, c.row, c.by), about.told = SAVE_TEXT;
         if (wish == MenuWish::SAVE)
             characterSave();
     }
     about.more.clear(), about.canSave = !edited.empty() && !title.on;
     if (menuIsOpen()) {
-        static const char *const names[] = {"Character", "Skills", "Equipment", "Magic", "Potions and gems"};
+        static const char *const names[] = {"Character", "Skills", "Equipment", "Magic", "Potions and gems"}, *const acts[] = {"Act 1", "Act 2", "Act 3", "Act 4", "Act 5"};
         static CharacterRow rows[20];
         for (int page = 0; page < int(std::size(names)) && menuIsEditor(); page++)
-            if (const int n = characterRows(page, rows, 20)) {
-                about.more.push_back({names[page], {}});
+            if (const int n = menuIsWarp() ? warpRows(page, rows, 20) : characterRows(page, rows, 20)) {
+                about.more.push_back({menuIsWarp() ? acts[page] : names[page], {}});
                 for (int k = 0; k < n; k++)
                     about.more.back().rows.push_back({rows[k].name, rows[k].value, rows[k].about});
             }
@@ -545,7 +553,9 @@ void titleTurn()
             consider(chosen);
     }
     switch (wish) {
+    case MenuWish::WARP:
     case MenuWish::EDIT:
+        warpNext = wish == MenuWish::WARP;
         if (const size_t n = size_t(menuChange().row); n < saved.size())
             edited = saved[n].file;
         [[fallthrough]];
@@ -925,6 +935,12 @@ static void sorry(const std::string &why)
     fprintf(stderr, "%s\n", why.c_str()), note("%s", why.c_str());
     if (!hidden)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Champions of Norrath", why.c_str(), window);
+}
+
+const char *levelEntrance(const char *level)
+{
+    static std::string first;
+    return (first = entrance(level)).c_str();
 }
 
 void characterSaves(const char *slot, int size)

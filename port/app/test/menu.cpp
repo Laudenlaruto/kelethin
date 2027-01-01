@@ -109,7 +109,7 @@ void changes()
     press(&MenuInput::right), press(&MenuInput::next), press(&MenuInput::down), CHECK(chosen("Another and 2 more"));
     CHECK(press(&MenuInput::choose) == MenuWish::EDIT && menuChange().row == 1), press(&MenuInput::back), CHECK(chosen("Edit Character"));
     click("Settings"), CHECK(find("Picture") && find("Everything as on the PS2")), press(&MenuInput::back);
-    menuOpen(false), menuPicture(W, H, about, fresh), CHECK(!find("Character") && !find("Skills"));        // the editor is not in the settings
+    menuOpen(false), menuPicture(W, H, about, fresh), CHECK(find("Triangle or I") && !find("Skills"));        // the editor is not in the settings, only the way to it
     menuOpenEditor(), menuPicture(W, H, about, fresh), CHECK(chosen("Level") && find("CHARACTER") && !find("Picture") && !find("Save the game"));
     about.canSave = true, menuPicture(W, H, about, fresh), CHECK(click("Save the game") == MenuWish::SAVE), about.canSave = false, click("Level");
     CHECK(press(&MenuInput::right) == MenuWish::CHANGE && menuChange().page == 0 && menuChange().row == 0 && menuChange().by == 1);
@@ -120,6 +120,33 @@ void changes()
     about.more.clear(), menuPicture(W, H, about, fresh), CHECK(!menuIsOpen() && !fresh);         // he died meanwhile
     about.more = character(), menuOpenEditor(), menuPicture(W, H, about, fresh), about.more.clear(), CHECK(press(&MenuInput::right) == MenuWish::CLOSED && !menuIsOpen());
     about.more = character(), menuOpenEditor(), menuPicture(W, H, about, fresh), CHECK(click("Back to the game") == MenuWish::CLOSED);
+}
+
+// The warp menu: a page for each act
+std::vector<MenuPage> acts()
+{
+    std::vector<MenuPage> p(5);
+    for (size_t k = 0; k < p.size(); k++)
+        p[k].name = "Act " + std::to_string(k + 1), p[k].rows.assign(15, {"A Place of the Dungeon", "", "This is another act. The game then forgets your quest log, and what you did in the places of the act you leave. To keep a way back, save first, and use another save afterwards."});
+    p[0].rows[0].name = "Kelethin", p[0].rows[1] = {"Goblin Caves", "Part 1 of 4", ""};
+    return p;
+}
+void warps()
+{
+    W = 1920, H = 1080, about = {"some.iso", "Ready", true, "None yet", "None"};
+    menuOpen(true), menuPicture(W, H, about, fresh), CHECK(click("Warp") == MenuWish::NOTHING && find("Play"));
+    about.saved = {{"Tester", "High Elf Wizard, level 3", ""}};
+    menuOpen(true), menuPicture(W, H, about, fresh), click("Warp"), CHECK(chosen("Tester") && find("WARP"));
+    CHECK(press(&MenuInput::choose) == MenuWish::WARP), press(&MenuInput::back), CHECK(chosen("Warp"));
+    click("Edit Character"), CHECK(press(&MenuInput::choose) == MenuWish::EDIT), press(&MenuInput::back);
+    CHECK(click("Saved Games") == MenuWish::FOLDER && click("Quit") == MenuWish::QUIT);
+    about.more = acts(), about.canSave = true, menuOpenEditor(true), menuPicture(W, H, about, fresh);
+    CHECK(chosen("Kelethin") && menuIsWarp() && !find("Save the game") && find("\u203A"));
+    CHECK(press(&MenuInput::choose) == MenuWish::CHANGE && menuChange().page == 0 && menuChange().row == 0 && menuChange().by == 0);
+    press(&MenuInput::down), CHECK(press(&MenuInput::right) == MenuWish::CHANGE && menuChange().row == 1 && menuChange().by == 1);
+    press(&MenuInput::next), CHECK(!find("Kelethin") && !find("\u203A"));
+    menuOpenEditor(), CHECK(menuIsEditor() && !menuIsWarp());
+    menuClose();
 }
 
 // No text leaves the picture or lies over another
@@ -152,7 +179,7 @@ void sizes()
         for (const MenuAbout &a : {usual, none, bad}) {
             about = a;
             menuOpen(true, a.good ? 0 : 1), menuPicture(W, H, about, fresh);
-            for (int k = 0; k < 6; k++)
+            for (int k = 0; k < 7; k++)
                 layout("first page"), press(&MenuInput::down);
         }
         about = bad, about.more = character(), about.canSave = true;
@@ -164,6 +191,9 @@ void sizes()
         for (int p = 0; p < 5; p++, press(&MenuInput::next))
             for (int k = 0; k < (p == 1 ? 19 : 5); k++)
                 layout("editor"), press(&MenuInput::down);
+        about.more = acts(), menuOpenEditor(true), menuPicture(W, H, about, fresh);
+        for (int k = 0; k < 16; k++)
+            layout("warp"), press(&MenuInput::down);
         for (const bool before : {false, true}) {
             before ? menuOpen(true, 2) : menuOpen(false);
             menuPicture(W, H, about, fresh);
@@ -289,7 +319,7 @@ void letters()
 
 int main()
 {
-    letters(), menus(), changes(), sizes(), time();
+    letters(), menus(), changes(), warps(), sizes(), time();
     remove("build/port/test_settings.txt");
     printf(wrong ? "%d WRONG\n" : "all right\n", wrong);
     return wrong != 0;

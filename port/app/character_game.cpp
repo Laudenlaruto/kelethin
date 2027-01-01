@@ -42,14 +42,12 @@ bool can(int p)
     return p < nmPlayers && player[p].creature && player[p].hp > 0 && netPlayerIsLocal(p);
 }
 // Not while the game shows a menu of its own, which has its own view of the character
-bool ready()
-{
-    if (netNetworkMode || frontEndRunning || coreLoading || gamePause || interfaceOn || cutMode || DLG_Active())
-        return false;
-    return can(who);                            // (nobody else when he dies: a key may still be held)
+bool ready() { return gameIsFree() && can(who); }      // (nobody else when he dies: a key may still be held)
 }
 
-void utf8(char *to, int room, const unsigned short *from)
+bool gameIsFree() { return !(netNetworkMode || frontEndRunning || coreLoading || gamePause || interfaceOn || cutMode || DLG_Active()); }
+
+void gameText(char *to, int room, const unsigned short *from)
 {
     int n = 0;
     for (; *from && n < room - 4; from++) {
@@ -64,6 +62,7 @@ void utf8(char *to, int room, const unsigned short *from)
     to[n] = 0;
 }
 
+namespace {
 // ---------------------------------------------------------------- level
 int pointsFor(int level) { return level < 6 ? 1 : level < 16 ? 2 : level < 26 ? 3 : level < 36 ? 4 : 5; }      // givePlayerExperience()
 void setLevel(PlayerGold *g, int level)
@@ -161,7 +160,7 @@ bool belongs(item::itemTableEntry *e, int place)
         return e->category == 0 && shoots;
     return e->category != 0 && e->armorKind == places[place].kind;
 }
-void nameOf(item::description *d, char *to, int room) { utf8(to, room, item::getName(d, 1)); }
+void nameOf(item::description *d, char *to, int room) { gameText(to, room, item::getName(d, 1)); }
 int lowestLevel(item::itemTableEntry *e)
 {
     item::description d;
@@ -577,12 +576,12 @@ int characterRows(int page, CharacterRow *rows, int most)
                 snprintf(key, sizeof key, "%s_name", skills[e->skill]->name);
             else
                 snprintf(key, sizeof key, "%s", gSkillTree[g->charClass].nodes[featNode(g, e->feat) < 0 ? 0 : featNode(g, e->feat)].name);
-            utf8(name, sizeof name, textGetString(key));
+            gameText(name, sizeof name, textGetString(key));
             if (e->skill >= 0)
                 snprintf(key, sizeof key, "%s_desc", skills[e->skill]->name);
             else
                 strcat(key, "Desc");
-            utf8(text, sizeof text - 60, textGetString(key));
+            gameText(text, sizeof text - 60, textGetString(key));
             snprintf(text + strlen(text), 60, " The game asks for level %d.", e->level + rankOf(who, *e));
             snprintf(rows[n].value, 128, "%d", rankOf(who, *e));
             add(&rows[n++], name, text);
@@ -628,7 +627,7 @@ int characterRows(int page, CharacterRow *rows, int most)
                 for (int k = 0; k < 4; k++) {
                     char key[80], part[90];
                     snprintf(key, sizeof key, keys[k], gems[gem][2].name);
-                    utf8(part, sizeof part, textGetString(key)), strcat(text, part), strcat(text, k == 1 ? ". " : k == 3 ? "." : "");
+                    gameText(part, sizeof part, textGetString(key)), strcat(text, part), strcat(text, k == 1 ? ". " : k == 3 ? "." : "");
                 }
             } else
                 strcpy(text, number ? "In your bag, up to 99." : potions[n / 2].sizes > 1 ? "Left and right show the other sorts." : "The game calls it a gate scroll.");

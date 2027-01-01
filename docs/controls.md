@@ -25,7 +25,8 @@ These keys control the program:
 |---|---|---|
 | Open the settings | Command + comma, or F1 | F1 |
 | Open the [character editor](character-editor.md) | Command + E, or F2 | F2 |
+| Open the [Warp](warp.md) menu | Command + T, or F4 | F4 |
 | Show or hide the performance display | F3 | F3 |
 | Change between window and full screen | Command + F, or F11 | F11 |
 
-To open the settings with a controller, push the two sticks at the same time.
+To open the settings with a controller, push the two sticks at the same time. Then push Triangle for the Warp menu, or Square for the character editor.
