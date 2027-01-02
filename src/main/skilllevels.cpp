@@ -79,6 +79,9 @@ void SkillLifeTap::getRankDescription(unsigned short *buf, int level)
 {
     int a = evaluateRampAtRank(0, level);
     int b = evaluateRampAtRank(1, level);
+#ifdef FAYDARK_PC
+    b = lifeTapAmount(b, level, spellReaderHealth());
+#endif
     usprintf(buf, textGetString("lifetap_rankdesc"), (float)a, (float)b, 0, 0, 0, 0, 0, 0);
 }
 

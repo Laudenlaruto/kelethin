@@ -1,6 +1,7 @@
 // Unit main/SkillShieldBash: the text about the skill, and the particles of the unit.
 #include "skill.h"
 #include "particle.h"
+#include "balance.h"
 
 
 // The text about the skill at a rank.
@@ -8,6 +9,8 @@ void SkillShieldBash::getRankDescription(unsigned short *buf, int level)
 {
     int lo, hi;
     getRampDamage(0, level, 0.2f, 0, &lo, &hi);
+    lo = strengthDamage(lo, spellReader);
+    hi = strengthDamage(hi, spellReader);
     int b = evaluateRampAtRank(1, level);
     int c = evaluateRampAtRank(2, level);
     int d = evaluateRampAtRank(3, level);

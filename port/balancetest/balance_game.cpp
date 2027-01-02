@@ -1,10 +1,10 @@
 // The game's side of the balance test: a character of any class and level, its spells on a target that does not die, and its skeleton against monsters.
+#include "../../src/main/skill.h"
 #include "../../src/main/objectlists.h"
 #include "../../src/main/gameobject.h"
 #include "../../src/main/monsters.h"
 #include "../../src/main/player.h"
 #include "../../src/main/playergold.h"
-#include "../../src/main/skillbase.h"
 #include "../../src/main/spells.h"
 #include "../../src/main/vec.h"
 #include "../../src/main/balance.h"
@@ -49,7 +49,7 @@ void balanceHero(int level, int points)
     g->level = g->takenLevel = level;
     for (int i = 0; i < 4; i++)
         g->baseAttr[i] = abilityTable[g->charClass][i];
-    g->baseAttr[1] += points, g->baseAttr[3] += points;
+    g->baseAttr[0] += points, g->baseAttr[1] += points, g->baseAttr[3] += points;
     playerRecomputeAbilityModifiers();
     g->hp = g->hpv.maxHp, g->energy.current = g->energy.max;
 }
@@ -57,12 +57,15 @@ void balanceVitals(float *health, float *mana) { *health = player[0].hpv.maxHp, 
 int balanceClass() { return player[0].charClass; }
 
 static Creature *target;
+static bool gas;                                // the poison of the arrow's gas counts
 static float lost, away;                        // away: how far the target stands
 static void hold()                              // the target stays where it is, and alive
 {
     lost += 1e6f - target->hitPoints;
     target->hitPoints = 1e6f, target->pos = place + Point3(away, 0.0f, 0.0f);
-    target->flash.burnTime = target->flash.flashRed = target->flash.shockTime = target->flash.flashBlue = 0;
+    target->flash.burnTime = target->flash.flashRed = target->flash.shockTime = 0;
+    if (!gas)
+        target->flash.flashBlue = 0;
     objectUpdateInGrid(target);
     Creature *me = player[0].creature;
     me->pos = place, me->heading = 0;
@@ -75,7 +78,7 @@ static Creature *monster(const char *name, Point3 at, short heading)
 
 float balanceSpell(const char *name, int skill, int rank, unsigned random, float distance)
 {
-    away = distance;
+    away = distance, gas = skill == 45;
     clearEnemies();
     place = player[0].creature->pos;
     target = monster(name, place + Point3(away, 0.0f, 0.0f), (short)0x8000);
@@ -106,6 +109,38 @@ float balanceSpell(const char *name, int skill, int rank, unsigned random, float
     target->flags |= 9, target->hitPoints = 0;
     frames(skill == 17 ? 6000 : 1500);          // what the spell left behind ends, too: the hammer stays longest
     return all;
+}
+
+int balanceRiposte(int rank, float *damage)     // how often of a thousand times it hits back
+{
+    clearEnemies();
+    place = player[0].creature->pos, away = 70;
+    target = monster("Orc", place + Point3(away, 0.0f, 0.0f), (short)0x8000);
+    target->statE = 1, target->hitPoints = 1e6f, lost = 0;
+    int hits = 0;
+    for (int i = 0; i < 1000; i++) {
+        const float before = target->hitPoints;
+        ((SkillRiposte *)skills[9])->handleCounter(player[0].creature, target, rank);
+        hits += target->hitPoints < before, lost += before - target->hitPoints;
+        if (i % 50 == 0)
+            frames(30);                         // its sparks fill the memory
+    }
+    *damage = hits ? lost / hits : 0;
+    return hits;
+}
+float balanceRegeneration(int feat, int skill, int rank, bool mana)     // what comes back in ten seconds
+{
+    PlayerGold *g = &player[0];
+    if (feat)
+        playerSetFeatRank(0, feat, rank);
+    if (skill)
+        playerSetSkillRank(0, skill, rank);
+    playerRecomputeAbilityModifiers();
+    float &value = mana ? g->energy.current : g->hp;
+    value = 1;
+    for (int i = 0; i < 600; i++)
+        mana ? ((Player *)g->creature)->playerRegenerateEnergy() : ((Player *)g->creature)->playerRegenerateHealth();
+    return value - 1;
 }
 
 int balanceWeapon(int skill, int rank)           // what the spell gives the weapon

@@ -52,13 +52,38 @@ int main(int argc, char **argv)
             const bool right = std::fabs(h[1] - h[0] - float(points) * (health[c] - 0.5f)) < 1.5f && std::fabs(m[1] - m[0] - float(points) * (mana[c] - 0.5f)) < 1.5f;
             printf("class %d, %2d points: health %.0f -> %.0f, mana %.0f -> %.0f%s\n", c, points, double(h[0]), double(h[1]), double(m[0]), double(m[1]), right ? "  all right" : "  WRONG"), good &= right;
         }
+        float back[2][5];                               // the passive ones, each from the first picture to the last of ten seconds
+        static const struct { int feat, skill, rank; bool mana; } passive[5] = {{0, 0, 0, false}, {0, 0, 0, true}, {0, 19, 20, true}, {16, 0, 20, false}, {0x200, 0, 20, true}};
+        for (int i = 0; i < 5; i++)
+            for (int b = 0; b < 2; b++) {
+                host_balance = b, balanceHero(50, 74), back[b][i] = balanceRegeneration(passive[i].feat, passive[i].skill, passive[i].rank, passive[i].mana);
+                if (passive[i].skill)
+                    balanceRegeneration(0, passive[i].skill, 0, true);
+            }
+        for (int b = 0; b < 2; b++)
+            printf("class %d %s, back in ten seconds: health %.0f, with the skill %.0f; mana %.0f, with Regeneration %.0f, with Concentration %.0f\n", c, b ? "improved" : "original", double(back[b][0]), double(back[b][3]), double(back[b][1]), double(back[b][2]), double(back[b][4]));
+        balanceHero(50, 90);
+        const float few = balanceRegeneration(0, 0, 0, false);
+        balanceHero(50, 140);
+        const bool right = balanceRegeneration(0, 0, 0, false) > few;
+        printf("class %d, 140 points of stamina do not regenerate less than 90%s\n", c, right ? "  all right" : "  WRONG"), good &= right;
         return !good;
     }
     const int skill = atoi(argv[3]);
+    if (skill == 9) {
+        float one[2];
+        int often[2];
+        for (int b = 0; b < 2; b++)
+            host_balance = b, balanceHero(50, 74), often[b] = balanceRiposte(20, &one[b]);
+        good = often[0] > 70 && often[0] < 130 && often[1] > 250 && often[1] < 330 && one[1] > one[0] * 1.65f && one[1] < one[0] * 1.83f;
+        printf("class %d, skill  9: %d of 1000 times %.0f -> %d of 1000 times %.0f%s\n", c, often[0], double(one[0]), often[1], double(one[1]), good ? "  all right" : "  WRONG");
+        return !good;
+    }
     float d[2] = {};
     const bool weapon = skill >= 12 && skill <= 14;
+    const bool chance = skill == 49 || skill == 38 || skill == 34 || skill == 35;        // their damage differs more from blow to blow
     std::vector<float> each[2];
-    for (unsigned r = 1; r <= (weapon ? 1 : 8); r++)
+    for (unsigned r = 1; r <= (weapon ? 1 : chance ? 24 : 8); r++)
         for (int b = 0; b < 2; b++) {
             host_balance = b, balanceHero(50, 74);      // 74 points of intelligence: 74 % more
             const float one = weapon ? float(balanceWeapon(skill, 20)) : balanceSpell("Orc", skill, 20, r * 7919, r % 2 ? 20 : 70);
@@ -70,8 +95,8 @@ int main(int argc, char **argv)
         if (std::sort(each[b].begin(), each[b].end()); !each[b].empty())
             d[b] = each[b][each[b].size() / 2];
     const float times = d[0] > 0 ? d[1] / d[0] : 0;
-    const bool strength = skill == 49 || skill == 35 || skill == 41 || skill == 38 || skill == 46, arrow = skill >= 43 && skill <= 45;
-    good &= strength ? times > 0.8f && times < 1.2f : times > (arrow ? 1.2f : 1.5f) && times < 2;       // an arrow's own damage and the fire it lights stay as they are
+    const bool weaponOnly = skill == 41 || skill == 46, arrow = skill == 43 || skill == 44;
+    good &= weaponOnly ? times > 0.8f && times < 1.2f : skill == 45 ? times > 2 && times < 6 : times > (arrow ? 1.2f : 1.5f) && times < 2;       // an arrow's own damage and the fire it lights stay as they are; the gas of the poison arrow grows from almost nothing
     printf("class %d, skill %2d: %5.0f -> %5.0f  x %.2f%s\n", c, skill, double(d[0]), double(d[1]), double(times), good ? "  all right" : "  WRONG");
     if (skill == 23 || skill == 37) {                   // they do not say who cast them, and a skeleton did not feel them
         host_balance = 0;

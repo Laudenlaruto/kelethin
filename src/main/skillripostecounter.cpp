@@ -4,6 +4,7 @@
 #include "creature.h"
 #include "particle.h"
 #include "vec.h"
+#include "balance.h"
 
 extern unsigned int syncRandState;
 extern unsigned int eRandState;
@@ -34,8 +35,8 @@ void SkillRiposte::handleCounter(Creature *c, Creature *attacker, int rank)
 {
     if (!rank)
         return;
-    int damage = evaluateRampAtRank(0, rank, c);
-    int chance = evaluateRampAtRank(1, rank, c);
+    int damage = strengthDamage(evaluateRampAtRank(0, rank, c), c);
+    int chance = riposteChance(evaluateRampAtRank(1, rank, c), rank, c);
     if ((int)(syncRandf() * 100.0f) < chance) {
         c->glow.r2 = c->glow.r = 0x82;
         c->glow.g2 = c->glow.g = 0x82;

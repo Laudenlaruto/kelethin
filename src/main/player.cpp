@@ -1110,6 +1110,10 @@ void playerRecomputeAbilityModifiers(void)
                 bonus = g->attr[k] - 0x1E;
                 ((Player *)g->creature)->abilityBonus[k] = bonus;
             }
+#ifdef FAYDARK_PC
+            if (host_balance && bonus > 127)            // a byte: in the original everything above this is lost
+                ((Player *)g->creature)->abilityBonus[k] = 127;
+#endif
             if (((Player *)g->creature)->abilityBonus[k] < 0)
                 ((Player *)g->creature)->abilityBonus[k] = 0;
         }

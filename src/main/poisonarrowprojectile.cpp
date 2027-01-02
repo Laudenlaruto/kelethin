@@ -59,7 +59,7 @@ void PoisonArrowProjectile::terminate(int hit)
         if (n) {
             int a = skill->evaluateRampAtRank(2, level) * 12;
             int b = skill->evaluateRampAtRank(3, level) * 60;
-            new (n) poisonGasSpell(pos, b, a, 0, (GameObject *)owner.first->object, 5);
+            new (n) poisonGasSpell(pos, b, a, 0, (GameObject *)owner.first->object, arrowGas(5, skill->evaluateRampAtRank(0, level), owner.first->object));
         }
     }
     soundPlaySequence((AnimationHeader *)lumpFindResource("fx.lmp", "spel_we_poisarrow_hit.anm"), this, 1.0f);

@@ -5,6 +5,7 @@
 #include "gameobject.h"
 #include "pad.h"
 #include "vec.h"
+#include "balance.h"
 
 extern unsigned int syncRandState;
 
@@ -49,6 +50,8 @@ void SpellShieldBash::run(Point3 p, short heading)
                 Creature *o = (Creature *)n->object;
                 if (!(o->flags & 0x01000000)) {
                     skill->getRampDamage(0, rank, 0.2f, 0, &lo, &hi);
+                    lo = strengthDamage(lo, pl->isEnemy(o) ? pl : 0);      // not for a friend's skeleton in the way
+                    hi = strengthDamage(hi, pl->isEnemy(o) ? pl : 0);
                     gameAttackResolver(o, pl, lo, hi, 100000, 0, 0, flags | 0x40, 0, true);
                     if (o->hitPoints > 0.0f && (int)((unsigned short)syncRand() % 100) + 1 <= chance) {
                         o->stun(time);
@@ -77,6 +80,8 @@ void SpellShieldBash::run(Point3 p, short heading)
                     if (o->flags & 0x01000060)
                         continue;
                     skill->getRampDamage(0, rank, 0.2f, 0, &lo, &hi);
+                    lo = strengthDamage(lo, pl);
+                    hi = strengthDamage(hi, pl);
                     gameAttackResolver(o, pl, lo, hi, 100000, 0, 0, flags | 0x40, 0, true);
                     hit = 1;
                     break;

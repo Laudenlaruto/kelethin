@@ -6,6 +6,7 @@
 #include "light.h"
 #include "particle.h"
 #include "vec.h"
+#include "balance.h"
 
 float icos(int a);
 float isin(int a);
@@ -111,6 +112,8 @@ void GroundPoundEffect::msg_run()
             if (source.first && ((Creature *)source.first->object)->isEnemy(found[i]) && dist2D(&pos, &found[i]->pos) < reach + found[i]->radius) {
                 int least, most;
                 skill->getRampDamage(0, rank, 0.2f, 0, &least, &most);
+                least = strengthDamage(least, source.first->object);
+                most = strengthDamage(most, source.first->object);
                 gameAttackResolver(found[i], (GameObject *)source.first->object, least, most, 100000, 0, 0, 0x80100, 0, false);
                 Creature *c = (Creature *)found[i];
                 if ((c->flags & 0x20) && c->hitPoints >= 0.0f) {

@@ -1,6 +1,7 @@
 // Unit main/SkillGroundPound: the text about the skill, and the particles of the unit.
 #include "skill.h"
 #include "particle.h"
+#include "balance.h"
 
 
 // The text about the skill at a rank.
@@ -11,6 +12,8 @@ void SkillGroundPound::getRankDescription(unsigned short *buf, int level)
     int d = evaluateRampAtRank(3, level);
     int lo, hi;
     getRampDamage(0, level, 0.2f, 0, &lo, &hi);
+    lo = strengthDamage(lo, spellReader);
+    hi = strengthDamage(hi, spellReader);
     if (c)
         usprintf(buf, textGetString("groundpound_rankdesc2"), (float)lo, (float)hi, (float)b, (float)c, (float)d, 0, 0, 0);
     else

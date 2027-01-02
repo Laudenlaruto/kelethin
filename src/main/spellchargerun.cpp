@@ -7,6 +7,7 @@
 #include "insphere.h"
 #include "particle.h"
 #include "vec.h"
+#include "balance.h"
 
 float icos(int a);
 float isin(int a);
@@ -87,7 +88,7 @@ void SpellCharge::hitSomething(GameObject *other)
             if (other->flags & 0x40) {
                 other->msg_hurt(0.0f, caster, 0x40000);
             } else {
-                float least = damage;
+                float least = strengthDamage(damage, ((Creature *)caster)->isEnemy(other) ? caster : 0);       // not for a friend's skeleton in the way
                 gameAttackResolver(other, caster, least, least + least * randf(this) * 0.2f, 100000, 0, 0, 0x8C040, 0, false);
             }
             if (reach) {
@@ -101,7 +102,7 @@ void SpellCharge::hitSomething(GameObject *other)
                         if (found[i]->flags & 0x40) {
                             found[i]->msg_hurt(0.0f, caster, 0x40000);
                         } else {
-                            float least = damage;
+                            float least = strengthDamage(damage, ((Creature *)caster)->isEnemy(found[i]) ? caster : 0);
                             gameAttackResolver(found[i], caster, least, least + least * randf(this) * 0.2f, 100000, 0, 0, 0x8C040, 0, false);
                         }
                     }

@@ -4,6 +4,7 @@
 #include "skill.h"
 #include "playergold.h"
 #include "pad.h"
+#include "balance.h"
 
 extern Skill *skills[];
 extern int frameNm;
@@ -22,6 +23,7 @@ void OniBall::msg_collision(GameObject *o)
                 c->glowFrame = frameNm;
                 PlayerGold *p = &player[c->slot];
                 int amt = ((SkillLifeTap *)skills[0x3B])->getAmount(playerGetSkillRank(c->slot, 0x3B));
+                amt = lifeTapAmount(amt, playerGetSkillRank(c->slot, 0x3B), givesMana == 0 ? p->hpv.maxHp : p->energy.max);
                 if (givesMana == 0) {
                     p->hpv.healthPool += amt;
                     if (p->hpv.maxHp < p->hp + p->hpv.healthPool)

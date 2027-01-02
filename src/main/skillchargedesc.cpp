@@ -1,14 +1,15 @@
 // Unit main/SkillCharge: the text about the skill, and the particles of the unit.
 #include "skill.h"
 #include "particle.h"
+#include "balance.h"
 
 
 // Charge's rank text: the first value (and its +20% rounded), then the further ranked values the skill has, picking the
 // longest of three texts.
 void SkillCharge::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(0, level);
-    int b = evaluateRampAtRank(1, level);
+    int a = strengthDamage(evaluateRampAtRank(0, level), spellReader);
+    int b = strengthDamage(evaluateRampAtRank(1, level), spellReader);
     int c = evaluateRampAtRank(2, level);
     int d = evaluateRampAtRank(3, level);
     float t;

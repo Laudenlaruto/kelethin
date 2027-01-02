@@ -1,6 +1,7 @@
 // Unit main/SkillRiposte: the text about the skill, and the particles of the unit.
 #include "skill.h"
 #include "particle.h"
+#include "balance.h"
 
 
 static inline int scaleRound(int a, float k)
@@ -13,8 +14,8 @@ static inline int scaleRound(int a, float k)
 // The text about the skill at a rank.
 void SkillRiposte::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(0, level);
-    int c = evaluateRampAtRank(1, level);
+    int a = strengthDamage(evaluateRampAtRank(0, level), spellReader);
+    int c = riposteChance(evaluateRampAtRank(1, level), level, spellReader);
     usprintf(buf, textGetString("riposte_rankdesc"), (float)a, (float)scaleRound(a, 0.2f), (float)c, 0, 0, 0, 0, 0);
 }
 

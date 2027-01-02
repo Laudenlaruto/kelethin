@@ -27,24 +27,44 @@ float attributeReward(int charClass, int which, int value)
     return (float)(int)(above(charClass, which, value) * ((which == 1 ? manaEach : healthEach)[charClass] - 0.5f));
 }
 
-// A hundredth more for each point of intelligence above those that the class starts with
-float spellPower(const void *caster)
+// The player that `who` is, if the balance is improved
+static const PlayerGold *improved(const void *who)
 {
-    const GameObject *o = (const GameObject *)caster;
-    if (!host_balance || !o || !(o->flags & 0x40))
-        return 1.0f;
-    const PlayerGold *g = &player[((const Player *)o)->slot];
-    return 1.0f + above(g->charClass, 1, g->attr[1]) * 0.01f;
+    const GameObject *o = (const GameObject *)who;
+    return host_balance && o && (o->flags & 0x40) ? &player[((const Player *)o)->slot] : 0;
 }
+
+// A hundredth more for each point of the attribute above those that the class starts with
+static float powerOf(const void *caster, int which)
+{
+    const PlayerGold *g = improved(caster);
+    return g ? 1.0f + above(g->charClass, which, g->attr[which]) * 0.01f : 1.0f;
+}
+float spellPower(const void *caster) { return powerOf(caster, 1); }
+float strengthPower(const void *caster) { return powerOf(caster, 0); }
+
+// Ten of a hundred at every rank in the original
+int riposteChance(int chance, int rank, const void *who) { return improved(who) && rank > 0 ? chance + rank - 1 : chance; }
+
+// At least a hundredth of all the player can have for each rank
+int lifeTapAmount(int amount, int rank, float most)
+{
+    const int share = (int)(most * rank * 0.01f);
+    return host_balance && share > amount ? share : amount;
+}
+float spellReaderHealth() { const PlayerGold *g = improved(spellReader); return g ? g->hpv.maxHp : 0.0f; }
+
+// The gas hurts twice a second for a tenth of this: here a tenth of what the arrow does, in the original always the least there is
+int arrowGas(int poison, int damage, const void *caster) { return improved(caster) ? spellDamage(damage, caster) : poison; }
 
 // The strength of a summoned skeleton is the difficulty of a level whose monsters it equals: at most 32 in the original, while the last levels have more than 60.
 // Here it also grows with its master: with the highest rank to the master's level, and more by their intelligence.
 int skeletonPower(const void *caster, int power, int rank)
 {
-    const GameObject *o = (const GameObject *)caster;
-    if (!host_balance || !o || !(o->flags & 0x40))
+    const PlayerGold *g = improved(caster);
+    if (!g)
         return power;
-    int grown = (int)(player[((const Player *)o)->slot].level * (rank + 10) / 30.0f * spellPower(caster));
+    int grown = (int)(g->level * (rank + 10) / 30.0f * spellPower(caster));
     return rank > 0 && grown > power ? grown : power;
 }
 #endif
