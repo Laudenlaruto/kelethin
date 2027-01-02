@@ -27,6 +27,8 @@ base64 -i build/android/key.jks | gh secret set ANDROID_KEY
    - `Kelethin-v0.1.0-android-arm64.apk`
    - `SHA256SUMS.txt`
 
+   The text comes from [release.md](../.github/release.md). Update its features and limits before you push the tag.
+
 3. Open the draft on the page **Releases**, try the files, change the text, and select **Publish release**.
 
 You can also make the release on the page **Releases** with a new tag. Then the workflow adds the files to that release.
