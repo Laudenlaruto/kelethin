@@ -4,6 +4,7 @@
 #include "insphere.h"
 #include "light.h"
 #include "vec.h"
+#include "balance.h"
 
 void soundPan2D(int id, Point3 *at, float volume);
 void makeExplosion(Point3 at, float size);
@@ -57,6 +58,11 @@ void Sparks::msg_run()
             if (owner.first)
                 from = (GameObject *)owner.first->object;
             makeExplosion(pos, 2.0f);
+#ifdef FAYDARK_PC
+            if (host_balance && from && (from->flags & 0x40))       // the explosion grows, and would hurt the other players more, too: it spares them
+                objectRadialDamage(from, pos, burstDamage, 40.0f, burstReach, 0x40820, burstDamage, 0x40);
+            else
+#endif
             objectRadialDamage(from, pos, burstDamage, 40.0f, burstReach, 0x40820, burstDamage, 0);
         }
         delete this;

@@ -1,5 +1,6 @@
 // SkillHolyStrike::getRankDescription (unit main/SkillHolyStrike).
 #include "skill.h"
+#include "balance.h"
 
 
 static inline float scaled(int v)
@@ -11,8 +12,8 @@ static inline float scaled(int v)
 
 void SkillHolyStrike::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(0, level);
-    int b = evaluateRampAtRank(1, level);
+    int a = spellDamage(evaluateRampAtRank(0, level), spellReader);
+    int b = spellDamage(evaluateRampAtRank(1, level), spellReader);
     int c = evaluateRampAtRank(2, level);
     if (c != 0)
         usprintf(buf, textGetString("holystrike_rankdesc2"), (float)a, scaled(a), (float)b, scaled(b), (float)c, 0, 0, 0);

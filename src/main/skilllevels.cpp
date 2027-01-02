@@ -2,6 +2,7 @@
 // (main/SkillBlessed, main/SkillFireStorm, ...) as they are decompiled.
 #include "../ptrint.h"
 #include "skill.h"
+#include "balance.h"
 
 
 // getEnergyCost is either a base value looked up through the vtable, or a linear ramp (level - 1) * a + b.
@@ -84,6 +85,9 @@ void SkillLifeTap::getRankDescription(unsigned short *buf, int level)
 void SkillSummonSkeleton::getRankDescription(unsigned short *buf, int level)
 {
     int a = evaluateRampAtRank(0, level);
+#ifdef FAYDARK_PC
+    a = skeletonPower(spellReader, a, level);
+#endif
     int b = evaluateRampAtRank(1, level);
     usprintf(buf, textGetString("summonskeleton_rankdesc"), (float)a, (float)b, 0, 0, 0, 0, 0, 0);
 }
@@ -91,7 +95,7 @@ void SkillSummonSkeleton::getRankDescription(unsigned short *buf, int level)
 
 void SkillRepulseUndead::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(0, level);
+    int a = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int b = evaluateRampAtRank(1, level);
     usprintf(buf, textGetString("repulseundead_rankdesc"), (float)a, (float)b, 0, 0, 0, 0, 0, 0);
 }
@@ -174,7 +178,7 @@ void SkillEntangle::getRankDescription(unsigned short *buf, int level)
 
 void SkillFireArrow::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(0, level);
+    int a = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int b = evaluateRampAtRank(1, level) / 12;
     int c = evaluateRampAtRank(2, level);
     usprintf(buf, textGetString("firearrow_rankdesc"), (float)a, (float)b, (float)c, 0, 0, 0, 0, 0);
@@ -182,7 +186,7 @@ void SkillFireArrow::getRankDescription(unsigned short *buf, int level)
 
 void SkillColdArrow::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(2, level);
+    int a = spellDamage(evaluateRampAtRank(2, level), spellReader);
     int b = evaluateRampAtRank(1, level) / 12;
     int c = evaluateRampAtRank(3, level);
     usprintf(buf, textGetString("coldarrow_rankdesc"), (float)a, (float)b, (float)c, 0, 0, 0, 0, 0);
@@ -192,6 +196,8 @@ void SkillHarmTouch::getRankDescription(unsigned short *buf, int level)
 {
     int lo, hi;
     getRampDamage(0, level, 0.2f, 0, &lo, &hi);
+    lo = spellDamage(lo, spellReader);
+    hi = spellDamage(hi, spellReader);
     int c = evaluateRampAtRank(1, level);
     usprintf(buf, textGetString("harmtouch_rankdesc"), (float)lo, (float)hi, (float)c, 0, 0, 0, 0, 0);
 }
@@ -202,6 +208,8 @@ void SkillDarkness::getRankDescription(unsigned short *buf, int level)
     int d = evaluateRampAtRank(3, level);
     int lo, hi;
     getRampDamage(1, level, 0.2f, 0, &lo, &hi);
+    lo = spellDamage(lo, spellReader);
+    hi = spellDamage(hi, spellReader);
     usprintf(buf, textGetString("darkness_rankdesc"), (float)lo, (float)hi, (float)a, (float)d, 0, 0, 0, 0);
 }
 
@@ -209,6 +217,8 @@ void SkillConeOfFrost::getRankDescription(unsigned short *buf, int level)
 {
     int lo, hi;
     getRampDamage(0, level, 0.2f, 0, &lo, &hi);
+    lo = spellDamage(lo, spellReader);
+    hi = spellDamage(hi, spellReader);
     int b = evaluateRampAtRank(1, level);
     int c = evaluateRampAtRank(2, level);
     usprintf(buf, textGetString("coneoffrost_rankdesc"), (float)lo, (float)hi, (float)c, (float)b, 0, 0, 0, 0);
@@ -218,6 +228,8 @@ void SkillFrostStorm::getRankDescription(unsigned short *buf, int level)
 {
     int lo, hi;
     getRampDamage(0, level, 0.2f, 0, &lo, &hi);
+    lo = spellDamage(lo, spellReader);
+    hi = spellDamage(hi, spellReader);
     int b = evaluateRampAtRank(1, level);
     int c = evaluateRampAtRank(2, level);
     usprintf(buf, textGetString("froststorm_rankdesc"), (float)lo, (float)hi, (float)b, (float)c, 0, 0, 0, 0);
@@ -233,7 +245,7 @@ static inline int scaleRound(int a, float k)
 
 void SkillDiseaseBolt::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(0, level);
+    int a = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int b = evaluateRampAtRank(1, level);
     if (a && b)
         usprintf(buf, textGetString("diseasebolt_rankdesc2"), (float)a, (float)scaleRound(a, 0.2f), (float)b, 0, 0, 0, 0, 0);
@@ -243,7 +255,7 @@ void SkillDiseaseBolt::getRankDescription(unsigned short *buf, int level)
 
 void SkillDiseaseTrail::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(0, level);
+    int a = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int c = evaluateRampAtRank(1, level);
     if (c == 1)
         usprintf(buf, textGetString("diseasetrail_rankdesc1"), (float)a, (float)scaleRound(a, 0.2f), (float)c, 0, 0, 0, 0, 0);
@@ -253,7 +265,7 @@ void SkillDiseaseTrail::getRankDescription(unsigned short *buf, int level)
 
 void SkillConeOfFire::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(0, level);
+    int a = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int c = evaluateRampAtRank(1, level);
     usprintf(buf, textGetString("coneoffire_rankdesc"), (float)a, (float)scaleRound(a, 0.2f), (float)c, 0, 0, 0, 0, 0);
 }
@@ -263,6 +275,8 @@ void SkillShockOfFire::getRankDescription(unsigned short *buf, int level)
     int a[4];
     getRampDamage(0, level, 0.2f, 0, &a[0], &a[1]);
     getRampDamage(1, level, 0.2f, 0, &a[2], &a[3]);
+    for (int i = 0; i < 4; i++)
+        a[i] = spellDamage(a[i], spellReader);
     int n = evaluateRampAtRank(2, level);
     if (n)
         usprintf(buf, textGetString("shockoffire_rankdesc2"), (float)a[0], (float)a[1], (float)a[2], (float)a[3], (float)n,
@@ -765,10 +779,10 @@ SkillShockOfFrost::SkillShockOfFrost() : Skill(30)
 
 void SkillFireWeapons::getRankDescription(unsigned short *buf, int level)
 {
-    int r0 = evaluateRampAtRank(0, level);
+    int r0 = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int r1 = evaluateRampAtRank(1, level);
     int r2 = evaluateRampAtRank(2, level);
-    int r3 = evaluateRampAtRank(3, level);
+    int r3 = spellDamage(evaluateRampAtRank(3, level), spellReader);
     float t;
     float y;
     if (!r2) {
@@ -805,10 +819,10 @@ void SkillFireWeapons::getRankDescription(unsigned short *buf, int level)
 
 void SkillColdWeapons::getRankDescription(unsigned short *buf, int level)
 {
-    int r0 = evaluateRampAtRank(0, level);
+    int r0 = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int r1 = evaluateRampAtRank(1, level);
     int r2 = evaluateRampAtRank(2, level);
-    int r3 = evaluateRampAtRank(3, level);
+    int r3 = spellDamage(evaluateRampAtRank(3, level), spellReader);
     float t;
     float y;
     if (!r2) {
@@ -845,10 +859,10 @@ void SkillColdWeapons::getRankDescription(unsigned short *buf, int level)
 
 void SkillLightningWeapons::getRankDescription(unsigned short *buf, int level)
 {
-    int r0 = evaluateRampAtRank(0, level);
+    int r0 = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int r1 = evaluateRampAtRank(1, level);
     int r2 = evaluateRampAtRank(2, level);
-    int r3 = evaluateRampAtRank(3, level);
+    int r3 = spellDamage(evaluateRampAtRank(3, level), spellReader);
     float t;
     float y;
     if (!r2) {
@@ -888,7 +902,7 @@ void ustrcpy(unsigned short *dst, unsigned short *src);
 // The shield's damage, its +20% variant rounded, and the third value that chooses between the two texts.
 void SkillDiseaseShield::getRankDescription(unsigned short *buf, int level)
 {
-    int x = evaluateRampAtRank(0, level);
+    int x = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int y = evaluateRampAtRank(1, level);
     int z = evaluateRampAtRank(2, level);
     float t;
@@ -919,7 +933,7 @@ SkillCyclone::SkillCyclone() : Skill(30, 0)
 
 void SkillFireStorm::getRankDescription(unsigned short *buf, int level)
 {
-    int x = evaluateRampAtRank(0, level);
+    int x = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int y = evaluateRampAtRank(1, level);
     int z = evaluateRampAtRank(2, level);
     float t;
@@ -949,5 +963,7 @@ void SkillExplodeArrow::getRankDescription(unsigned short *buf, int level)
     int lo;
     int hi;
     getRampDamage(0, level, 0.2f, 0, &lo, &hi);
+    lo = spellDamage(lo, spellReader);
+    hi = spellDamage(hi, spellReader);
     usprintf(buf, textGetString("explodearrow_rankdesc"), (float)lo, (float)hi, (float)a, (float)b, 0, 0, 0, 0);
 }

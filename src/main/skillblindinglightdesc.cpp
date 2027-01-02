@@ -1,5 +1,6 @@
 // SkillBlindingLight::getRankDescription (unit main/SkillBlindingLight).
 #include "skill.h"
+#include "balance.h"
 
 
 static inline float scaled(int v)
@@ -12,7 +13,7 @@ static inline float scaled(int v)
 void SkillBlindingLight::getRankDescription(unsigned short *buf, int level)
 {
     int a = evaluateRampAtRank(0, level);
-    int b = evaluateRampAtRank(1, level);
+    int b = spellDamage(evaluateRampAtRank(1, level), spellReader);
     int c = evaluateRampAtRank(2, level);
     int d = evaluateRampAtRank(3, level);
     usprintf(buf, textGetString("blindinglight_rankdesc"), (float)a, (float)b, scaled(b), (float)c, (float)d, 0, 0, 0);

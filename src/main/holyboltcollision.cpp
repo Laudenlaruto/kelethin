@@ -5,6 +5,7 @@
 #include "list.h"
 #include "vec.h"
 #include "insphere.h"
+#include "balance.h"
 
 extern ParticleDef skullHitParticleLong;
 
@@ -29,10 +30,10 @@ void HolyBolt::msg_collision(GameObject *other)
         soundPlaySequence((AnimationHeader *)lumpFindResource("fx.lmp", "spel_hit_mm.anm"), this, 1.0f);
         int base, amount;
         if ((char)victim->species == 0x10) {
-            base = skill->evaluateRampAtRank(0, rank);
+            base = spellDamage(skill->evaluateRampAtRank(0, rank), owner.first ? owner.first->object : 0);
             amount = base + (int)(random01(this) * 0.2f * base);
         } else {
-            base = skill->evaluateRampAtRank(1, rank);
+            base = spellDamage(skill->evaluateRampAtRank(1, rank), owner.first ? owner.first->object : 0);
             amount = base + (int)(random01(this) * 0.2f * base);
         }
         gameAttackResolver(other, owner.first ? (GameObject *)owner.first->object : 0, base, amount, 10000000, 0, 0, 0x200C040, 0, false);

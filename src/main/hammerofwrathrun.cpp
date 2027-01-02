@@ -5,6 +5,7 @@
 #include "player.h"
 #include "list.h"
 #include "vec.h"
+#include "balance.h"
 
 float icos(int a);
 float isin(int a);
@@ -126,7 +127,7 @@ void HammerOfWrath::msg_run()
         way *= 1.0f / sqrtf(dot(way, way));
         vel = way * dot(way, vel);
         if (distanceSq(spot, pos) < 576.0f) {
-            gameAttackResolver(enemy, this, skill->evaluateRampAtRank(0, rank), 40000.0f, 0, 0, 0, 0x104, &weapon, false);
+            gameAttackResolver(enemy, this, spellDamage(skill->evaluateRampAtRank(0, rank), owner.first ? owner.first->object : 0), 40000.0f, 0, 0, 0, 0x104, &weapon, false);
             soundPlaySequence((AnimationHeader *)lumpFindResource("fx.lmp", "spel_he_hammer_hit.anm"), this, 1.0f);
             state = 3;
             timer = 0;
@@ -158,7 +159,7 @@ void HammerOfWrath::msg_run()
         if (timer > 41)
             pitchGoal = 0.0f;
         if (timer == 47) {
-            float damage = skill->evaluateRampAtRank(0, rank);
+            float damage = spellDamage(skill->evaluateRampAtRank(0, rank), owner.first ? owner.first->object : 0);
             gameAttackResolver(enemy, this, damage, damage + damage * randf(this) * 0.2f, 300000, 0, 0, 0x101, &weapon, false);
             soundPlaySequence((AnimationHeader *)lumpFindResource("fx.lmp", "spel_he_hammer_hit.anm"), this, 1.0f);
         }
@@ -194,7 +195,7 @@ void HammerOfWrath::msg_run()
                 }
             }
             if (best) {
-                float damage = skill->evaluateRampAtRank(0, rank);
+                float damage = spellDamage(skill->evaluateRampAtRank(0, rank), owner.first ? owner.first->object : 0);
                 gameAttackResolver(best, this, damage, damage + damage * randf(this) * 0.2f, 3000, 0, 0, 0x101, &weapon, false);
                 soundPlaySequence((AnimationHeader *)lumpFindResource("fx.lmp", "spel_he_hammer_hit.anm"), this, 1.0f);
             }

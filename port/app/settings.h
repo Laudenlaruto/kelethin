@@ -14,6 +14,7 @@ struct Settings {
     int shadows = 1;            // 0 as on the PS2 (128 x 128), 1 fine
     int edges = 1;              // of everything that is drawn: 0 jagged as on the PS2, 1 smooth
     int textures = 1;           // the player's own textures, when there are some
+    int balance = 0;            // 0 as on the PS2, 1 the port's own: stamina, intelligence, spells, the summoned skeleton
     int camera = 100;           // its distance in percent
     int blur = 1;               // the trails that some blows and changes of scene leave
     int rumble = 1;

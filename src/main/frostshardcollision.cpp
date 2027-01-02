@@ -3,6 +3,7 @@
 #include "creature.h"
 #include "list.h"
 #include "attribute.h"
+#include "balance.h"
 
 #include "skill.h"
 #include "frostshard.h"
@@ -32,7 +33,7 @@ void FrostShard::msg_collision(GameObject *other)
                 return;
             }
         }
-        int v = skill->evaluateRampAtRank(2, rank, &this->owner);
+        int v = spellDamage(skill->evaluateRampAtRank(2, rank, &this->owner), owner);
         item::description d;
         float range = (float)v * 0.2f;
         setAttribute(&d, 0x16, v, v + (int)(range * ((float)(int)eRand() * 0.0000152587890625f)), 0);

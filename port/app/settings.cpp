@@ -50,6 +50,7 @@ const std::vector<Page> pages = {
     }},
     {"Game", {
         {"camera", "Camera", &s.camera, 100, "How far the camera stands from you.", {{80, "Nearer"}, {100, "As on the PS2"}, {115, "A little further away"}, {130, "Further away"}, {150, "Far away"}}},
+        {"balance", "Balance", &s.balance, 0, "Improved: Stamina and Intelligence count for more, Intelligence strengthens spells, and a summoned skeleton grows with you.", {{0, "Original (PS2)"}, {1, "Improved"}}},
         {"textures", "Textures", &s.textures, 0, "Sharp ones come from the folder \u201Ctextures\u201D beside your saved games; where one is missing, the original is shown.", {{0, "Original (PS2)"}, {1, "Sharp"}}},
         {"meter", "Performance", &s.meter, 0, "Frame rate, late images and what the time goes into, in the corner. F3 changes it at any time.", {{0, "Hidden"}, {1, "Shown"}}},
         {"start", "This start screen", &s.start, 1, "Without it the program goes straight into the game. " SETTINGS_KEY " opens the settings there, too.", {{1, "Show it"}, {0, "Straight into the game"}}},
@@ -595,7 +596,7 @@ void drawSettings(float top, const MenuAbout &now)
     }
     // what the line is about, and the keys
     const float from = y - step + 44 * u, last = float(canvas.height) - 52 * u, wide = std::min(float(canvas.width) - 2 * x, std::max(1060 * u, end - x));
-    const std::string about = line < own ? items[size_t(line)].about : line == own && saveLine() ? now.told : line == own && ownPage() ? "Sets the picture, the camera and the sound to what comes closest to the original. Window or whole screen stays." : "";
+    const std::string about = line < own ? items[size_t(line)].about : line == own && saveLine() ? now.told : line == own && ownPage() ? "Sets the picture, the camera, the balance and the sound to what comes closest to the original. Window or whole screen stays." : "";
     std::vector<Fact> keys = {{"Change", "left, right"}, {"Another page", "L1, R1 or Q, E"}, {"Back", "Circle or Esc", false, BACK}};
     if (picking)
         keys = {{"Choose", "Cross or Enter"}, {"Back", "Circle or Esc", false, BACK}};

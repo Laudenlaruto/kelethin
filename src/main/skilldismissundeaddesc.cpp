@@ -1,5 +1,6 @@
 // SkillDismissUndead::getRankDescription (unit main/SkillDismissUndead).
 #include "skill.h"
+#include "balance.h"
 
 
 static inline float scaled(int v)
@@ -11,8 +12,8 @@ static inline float scaled(int v)
 
 void SkillDismissUndead::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(0, level);
-    int b = evaluateRampAtRank(1, level);
+    int a = spellDamage(evaluateRampAtRank(0, level), spellReader);
+    int b = spellDamage(evaluateRampAtRank(1, level), spellReader);
     int c = evaluateRampAtRank(2, level);
     usprintf(buf, textGetString("dismissundead_rankdesc"), (float)b, scaled(b), (float)a, scaled(a), (float)c, 0, 0, 0);
 }

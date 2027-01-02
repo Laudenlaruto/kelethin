@@ -486,11 +486,15 @@ void applySettings();
 void volume();
 void applySettings()
 {
+    static int balanced = 0;                // what the characters' health and mana were last worked out for
+    if (balanced != host_balance && !title.on && characterBalance())
+        balanced = host_balance;
     if (!settingsChanged())
         return;
     const Settings &s = chosenSettings;
     seatKeys();
     host_camera = float(s.camera) / 100;
+    host_balance = s.balance;
     volume();
     const bool full = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN;
     if (full != (s.screen == 1))

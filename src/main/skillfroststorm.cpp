@@ -1,6 +1,7 @@
 // SkillFrostStorm (main/SkillFrostStorm).
 #include "gameobject.h"
 #include "skill.h"
+#include "balance.h"
 
 // Sets the per-rank ramps: the first set ramp by ramp, then the second.
 void SkillFrostStorm::initRamps()
@@ -45,7 +46,7 @@ Spell *SkillFrostStorm::cast(int rank, Creature *c, Point3 at, short heading)
     rank = tweekRank(rank, 20);
     Point3 dir;
     Point3 pos = at + Point3(icos(heading) * 3.0f * 12.0f, isin(heading) * 3.0f * 12.0f, 0.0f);
-    int count = evaluateRampAtRank(0, rank);
+    int count = spellDamage(evaluateRampAtRank(0, rank), c);
     int scale = evaluateRampAtRank(1, rank) * 12;
     int delay = evaluateRampAtRank(2, rank) * 60;
     int speed = evaluateRampAtRank(3, rank);

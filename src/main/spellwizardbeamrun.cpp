@@ -3,6 +3,7 @@
 #include "spells.h"
 #include "creature.h"
 #include "vec.h"
+#include "balance.h"
 
 struct Matrix33;
 extern int frameNm;
@@ -206,12 +207,12 @@ void SpellWizardBeam::run(Point3 p, short heading)
             P_SplineTrail(trailE[i], wave, 4, 0.0f, 1.0f, 120);
         }
         if (frameNm % 20 == 0) {
-            int damage = skill->evaluateRampAtRank(0, rank) * 0.33333334f;
+            int damage = spellDamage(skill->evaluateRampAtRank(0, rank), caster) * 0.33333334f;
             gameAttackResolver(target, caster, (float)damage, (float)damage + (float)damage * random01(this) * 0.2f, 100000, 0, 0, 256, 0, false);
         }
         for (int i = 0; i < count; i++) {
             if (frameNm % 20 == 0) {
-                int damage = skill->evaluateRampAtRank(0, rank) * 0.25f * 0.33333334f;
+                int damage = spellDamage(skill->evaluateRampAtRank(0, rank), caster) * 0.25f * 0.33333334f;
                 gameAttackResolver(near[i], caster, (float)damage, (float)damage + (float)damage * random01(this) * 0.2f, 100000, 0, 0, 256, 0, false);
             }
         }

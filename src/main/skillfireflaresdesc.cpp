@@ -1,5 +1,6 @@
 // SkillFireFlares::getRankDescription (unit main/SkillFireFlares).
 #include "skill.h"
+#include "balance.h"
 
 
 static inline float scaled(int v)
@@ -11,8 +12,8 @@ static inline float scaled(int v)
 
 void SkillFireFlares::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(0, level);
-    int b = evaluateRampAtRank(1, level);
+    int a = spellDamage(evaluateRampAtRank(0, level), spellReader);
+    int b = spellDamage(evaluateRampAtRank(1, level), spellReader);
     int c = evaluateRampAtRank(2, level);
     int d = evaluateRampAtRank(3, level);
     if (b != 0)

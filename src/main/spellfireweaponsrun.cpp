@@ -7,6 +7,7 @@
 #include "player.h"
 #include "vec.h"
 #include "insphere.h"
+#include "balance.h"
 
 extern int frameNm;
 extern ParticleDef fireweaponsParticle1;
@@ -125,7 +126,7 @@ void SpellFireWeapons::run(Point3 p, short heading)
                     PlayerGold *pg = &player[o->slot];
                     item::description *second = pg->weaponSets[2];
                     item::description *first = pg->weaponSets[pg->weaponSet];
-                    int power = skill->evaluateRampAtRank(3, rank);
+                    int power = spellDamage(skill->evaluateRampAtRank(3, rank), caster);
                     addBonus(this, first, power);
                     addBonus(this, second, power);
                 }

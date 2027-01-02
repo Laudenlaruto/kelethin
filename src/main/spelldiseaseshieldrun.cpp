@@ -5,6 +5,7 @@
 #include "attribute.h"
 #include "vec.h"
 #include "insphere.h"
+#include "balance.h"
 
 int soundPlaySequence(AnimationHeader *h, Point3 at, float volume);
 extern int frameNm;
@@ -96,7 +97,7 @@ void SpellDiseaseShield::run(Point3 p, short heading)
             for (int i = 0; found[i]; i++) {
                 GameObject *o = found[i];
                 if (((Creature *)caster)->isEnemy(o)) {
-                    int value = skill->evaluateRampAtRank(0, rank, caster);
+                    int value = spellDamage(skill->evaluateRampAtRank(0, rank, caster), caster);
                     item::description weapon;
                     setAttribute(&weapon, 38, value, value, 0);
                     float damage = value;

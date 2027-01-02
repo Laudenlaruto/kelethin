@@ -4,6 +4,7 @@
 #include "creature.h"
 #include "list.h"
 #include "attribute.h"
+#include "balance.h"
 
 // The first enemy of its caster it touches takes a hit worth the skill's value plus up to 20% more.
 void ShockOfFrost::msg_collision(GameObject *other)
@@ -28,7 +29,7 @@ void ShockOfFrost::msg_collision(GameObject *other)
             return;
         }
     }
-    int v = skill->evaluateRampAtRank(0, rank, &this->owner);
+    int v = spellDamage(skill->evaluateRampAtRank(0, rank, &this->owner), this->owner.first ? this->owner.first->object : 0);
     item::description d;
     float range = (float)v * 0.2f;
     setAttribute(&d, 0x16, v, v + (int)(range * ((float)(int)eRand() * 0.0000152587890625f)), 0);

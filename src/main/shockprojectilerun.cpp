@@ -8,6 +8,7 @@
 #include "light.h"
 #include "list.h"
 #include "vec.h"
+#include "balance.h"
 
 void soundChangeSequenceVolume(int id, float volume);
 int P_StartLightning(Point3 from, Point3 to, int width, int depth, float amp, float jitter, unsigned int color);
@@ -106,7 +107,7 @@ void ShockProjectile::msg_run()
                 depth = 0;
                 buildShockChainList(&hit->pos);
                 item::description d;
-                int damage = skill->evaluateRampAtRank(0, rank, &list194);
+                int damage = spellDamage(skill->evaluateRampAtRank(0, rank, &list194), list194.first ? list194.first->object : 0);
                 int most = damage + (int)(damage * 0.2f * syncRandf());
                 setAttribute(&d, 0x18, damage, most, 0);
                 for (ListNode *n = list54.first; n; n = n->next) {

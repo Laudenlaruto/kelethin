@@ -12,3 +12,4 @@ struct CharacterRow { char name[64], value[128], about[400]; };
 int characterRows(int page, CharacterRow *rows, int most);
 // by: -1 or 1 for left and right, 0 for the button. Happens in the game's next step
 void characterChange(int page, int row, int by);
+bool characterBalance();        // health and mana of everybody anew, after the setting "Balance" changed; false: not possible now

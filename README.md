@@ -63,6 +63,7 @@ You must have a computer with an x86-64 processor and a Vulkan driver. We tested
 - [Character editor](docs/character-editor.md): change the level, the skills, the equipment and more
 - [Warp](docs/warp.md): go to each place of the story
 - [Story](docs/story.md): check or uncheck the events of the story
+- [Balance](docs/balance.md): stronger attributes, spells and skeleton, if you want them
 - [Co-op](docs/co-op.md)
 - [Your files](docs/files.md) and [replacement textures](docs/textures.md)
 - [Status and features](docs/status.md)

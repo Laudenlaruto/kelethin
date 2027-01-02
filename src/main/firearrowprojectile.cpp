@@ -5,6 +5,7 @@
 #include "net.h"
 #include "player.h"
 #include "attribute.h"
+#include "balance.h"
 
 extern _texture *haloTexture4;
 
@@ -61,7 +62,7 @@ void FireArrowProjectile::msg_collision(GameObject *other)
     item::description weapon;
     if (!owner.first)
         return;
-    int base = skill->evaluateRampAtRank(0, level, &owner);
+    int base = spellDamage(skill->evaluateRampAtRank(0, level, &owner), owner.first->object);
     int most = base + (int)(base * 0.2f * random01(this));
     int attack = 0x60;
     if (((Creature *)owner.first->object)->flags & 0x40) {

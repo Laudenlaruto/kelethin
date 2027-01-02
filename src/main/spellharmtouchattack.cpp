@@ -5,6 +5,7 @@
 #include "particle.h"
 #include "skill.h"
 #include "vec.h"
+#include "balance.h"
 
 void *blockAlloc(int size);
 extern ParticleDef harm1, harm2;
@@ -52,7 +53,7 @@ void SpellHarmTouch::attack(GameObject *target, int *least, int *most)
         }
         new (blockAlloc(sizeof(LightEffect))) LightEffect(c->pos + Point3(0.0f, 0.0f, 73.0f), 83.0f, 218.0f, 73.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 216.0f, 60.0f, 0.5f,
                                            0.365995f);
-        *least = skill->evaluateRampAtRank(0, rank, caster);
+        *least = spellDamage(skill->evaluateRampAtRank(0, rank, caster), caster);
         *most = *least + (int)(*least * 0.2f * randf(this));
         delete this;
     }

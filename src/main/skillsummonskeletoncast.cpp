@@ -4,6 +4,7 @@
 #include "monsters.h"
 #include "player.h"
 #include "vec.h"
+#include "balance.h"
 
 extern ParticleDef summonskeletonParticle1;
 extern ParticleDef summonskeletonParticle2;
@@ -66,6 +67,9 @@ Spell *SkillSummonSkeleton::cast(int rank, Creature *c, Point3 at, short heading
     where.z = worldFindHeight(world, where, 12.0f);
     float roll = syncRand() * 0.0000152587890625f;
     int power = evaluateRampAtRank(0, rank);
+#ifdef FAYDARK_PC
+    power = skeletonPower(c, power, rank);
+#endif
     char **params = 0;
     if ((c->flags & 0x40) && (unsigned)((Player *)c)->slot < 4)
         params = skelightParams[((Player *)c)->slot];

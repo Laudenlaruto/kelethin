@@ -5,6 +5,7 @@
 #include "vec.h"
 #include "attribute.h"
 #include "insphere.h"
+#include "balance.h"
 
 extern int frameNm;
 extern ParticleDef diseaseTrailParticle1;
@@ -89,7 +90,7 @@ void DiseaseTrail::msg_run()
                         if (!((Creature *)owner)->isEnemy(o))
                             continue;
                     }
-                    int value = skill->evaluateRampAtRank(0, rank);
+                    int value = spellDamage(skill->evaluateRampAtRank(0, rank), owner);
                     item::description weapon;
                     setAttribute(&weapon, 38, value, value, 0);
                     gameAttackResolver(o, owner, (float)value, (float)value + (float)value * random01(this) * 0.2f, 100000, 0, 0, 0x40, &weapon, false);

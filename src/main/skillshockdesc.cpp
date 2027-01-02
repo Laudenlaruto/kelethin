@@ -1,6 +1,7 @@
 // Unit main/SkillShock: the text about the skill, and the particles of the unit.
 #include "skill.h"
 #include "particle.h"
+#include "balance.h"
 
 
 // The text about the skill at a rank.
@@ -9,6 +10,8 @@ void SkillShock::getRankDescription(unsigned short *buf, int level)
     int n = evaluateRampAtRank(1, level) + 1;
     int lo, hi;
     getRampDamage(0, level, 0.2f, 0, &lo, &hi);
+    lo = spellDamage(lo, spellReader);
+    hi = spellDamage(hi, spellReader);
     if (n >= 2)
         usprintf(buf, textGetString("shock_rankdesc2"), (float)lo, (float)hi, (float)n, 0, 0, 0, 0, 0);
     else

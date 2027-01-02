@@ -3,6 +3,7 @@
 #include "gameobject.h"
 #include "creature.h"
 #include "list.h"
+#include "balance.h"
 
 #define ROUND(x) ((x) >= 0.0f ? (int)((x) + 0.5f) : (int)((x) - 0.5f))
 
@@ -29,7 +30,7 @@ void HolyStrike::msg_collision(GameObject *other)
     else
         damage = skill->evaluateRampAtRank(0, rank);
     item::description d;
-    float least = damage;
+    float least = spellDamage(damage, source.first ? source.first->object : 0);
     gameAttackResolver(other, source.first ? (GameObject *)source.first->object : 0, least,
                        ROUND(least + least * randf(this) * 0.2f + 0.5f), 100000, 0, 0, 0x80000, &d, false);
     Creature *victim = (Creature *)other;

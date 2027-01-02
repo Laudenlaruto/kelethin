@@ -5,6 +5,7 @@
 #include "insphere.h"
 #include "skill.h"
 #include "vec.h"
+#include "balance.h"
 
 void *blockAlloc(int size);
 void P_FaceSprite(Point3 at, float size, float spin, int r, int g, int b, int a, _texture *tex, short blend, int layer);
@@ -54,7 +55,7 @@ void SpellDiseaseEffect::run(Point3 p, short heading)
             int damage = (int)(diseaseSkill->evaluateRampAtRank(0, power, (GameObject *)owner.first->object) * 0.5f);
             if (damage <= 0)
                 damage = 1;
-            float least = damage;
+            float least = spellDamage((float)damage, owner.first->object);
             gameAttackResolver(victim, 0, least, least + least * randf(this) * 0.2f, 100000, 0, 0, 0xC040, &d, false);
         }
     } else {

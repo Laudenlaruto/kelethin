@@ -8,6 +8,7 @@
 #include "light.h"
 #include "list.h"
 #include "vec.h"
+#include "balance.h"
 
 void P_Line(Point3 from, Point3 to, unsigned char r0, unsigned char g0, unsigned char b0, unsigned char a0, unsigned char r1,
             unsigned char g1, unsigned char b1, unsigned char a1, float w);
@@ -87,7 +88,7 @@ void SpellConeOfFire::run(Point3 p, short heading)
             Creature *o = (Creature *)n->object;
             if (!((Creature *)caster)->isEnemy(o))
                 continue;
-            int least = (int)(((Skill *)skill)->evaluateRampAtRank(0, rank, caster) * 0.25f);
+            int least = (int)(spellDamage(((Skill *)skill)->evaluateRampAtRank(0, rank, caster), caster) * 0.25f);
             item::description d;
             int most = (int)((least + least * randf(this) * 0.2f) * 0.25f);
             setAttribute(&d, 0x15, least, most, 0);

@@ -7,6 +7,7 @@
 #include "pad.h"
 #include "inventory.h"
 #include "attributeset.h"
+#include "balance.h"
 
 #include "autoprop.h"
       // only declared so that typeid() can name it
@@ -1155,6 +1156,10 @@ void playerRecomputeAbilityModifiers(void)
         player[p].carry.maxWeight += playerGetFeatRank(((Player *)g->creature)->slot, 0x40) * 15.0f;
         if (cheatMode)
             player[p].carry.maxWeight += 5e+3f;
+#ifdef FAYDARK_PC
+        g->hpv.maxHp += attributeReward(g->charClass, 3, g->attr[3]);
+        g->energy.max += attributeReward(g->charClass, 1, g->attr[1]);
+#endif
         if (9999.0f < g->carry.maxWeight)
             g->carry.maxWeight = 9999.0f;
         if (g->creature)

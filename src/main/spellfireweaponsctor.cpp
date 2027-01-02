@@ -5,6 +5,7 @@
 #include "player.h"
 #include "list.h"
 #include "item.h"
+#include "balance.h"
 
 void *lumpFindResource(char *lump, char *name);
 int soundPlaySequence(AnimationHeader *h, Point3 at, float volume);
@@ -49,7 +50,7 @@ SpellFireWeapons::SpellFireWeapons(int r, Creature *c, Skill *s) : Spell(r, c, s
     PlayerGold *pg = &player[((Player *)caster)->slot];
     item::description *second = pg->weaponSets[2];
     item::description *first = pg->weaponSets[pg->weaponSet];
-    int power = skill->evaluateRampAtRank(0, rank);
+    int power = spellDamage(skill->evaluateRampAtRank(0, rank), caster);
     int length = skill->evaluateRampAtRank(1, rank) * 60;
     if (first && !getAttribute(first, 0x15))
         setAttribute(first, 0x15, power, roundInt((float)power + (float)power * 0.2f), length);

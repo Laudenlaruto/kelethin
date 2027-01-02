@@ -6,6 +6,7 @@
 #include "light.h"
 #include "net.h"
 #include "player.h"
+#include "balance.h"
 
 // A random number from 0 to 1.
 static inline float random01(GameObject *o) { return (int)o->eRand() * 0.0000152587890625f; }
@@ -27,7 +28,7 @@ void ColdArrowProjectile::msg_collision(GameObject *other)
             attack |= 0x80000;
         else if (level >= 11)
             attack |= 0x40000;
-        setAttribute(&weapon, 32, 100, skill->evaluateRampAtRank(2, level, &owner), skill->evaluateRampAtRank(2, level, &owner));
+        setAttribute(&weapon, 32, 100, spellDamage(skill->evaluateRampAtRank(2, level, &owner), owner.first->object), spellDamage(skill->evaluateRampAtRank(2, level, &owner), owner.first->object));
         gameAttackResolver(other, ((Creature *)owner.first->object), player[((Player *)owner.first->object)->slot].damageMin, player[((Player *)owner.first->object)->slot].damageMax, 100000, 0, 0, attack, &weapon, false);
     } else {
         if (!((Creature *)owner.first->object)->isEnemy(other))

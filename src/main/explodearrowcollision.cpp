@@ -4,6 +4,7 @@
 #include "vec.h"
 #include "creature.h"
 #include "insphere.h"
+#include "balance.h"
 
 static inline float random01(GameObject *o) { return (int)o->eRand() * 0.0000152587890625f; }
 
@@ -53,7 +54,7 @@ void ExplodeArrowProjectile::msg_collision(GameObject *other)
     for (int i = 0; found[i]; i++) {
         GameObject *o = found[i];
         if (((Creature *)owner.first->object)->isEnemy(o)) {
-            float damage = skill->evaluateRampAtRank(0, level, ((Creature *)owner.first->object));
+            float damage = spellDamage(skill->evaluateRampAtRank(0, level, ((Creature *)owner.first->object)), owner.first->object);
             int most = (int)(damage + damage * 0.2f * random01(this));
             gameAttackResolver(o, ((Creature *)owner.first->object), damage, most, 100000, 0, 0, attack, 0, false);
         }

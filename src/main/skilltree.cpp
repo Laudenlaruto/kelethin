@@ -7,6 +7,7 @@
 #include "animationstate.h"
 #include "resource.h"
 #include "texture.h"
+#include "balance.h"
 
 extern struct pad pad[4];
 extern int drawFrameNm;
@@ -307,6 +308,9 @@ void statsRunSkillTree(int p)
             ustrcpy(title, textGetString(key));
             sprintf(key, "%s_desc", sk->name);
             ustrcpy(desc, textGetString(key));
+#ifdef FAYDARK_PC
+            spellReader = g->creature;
+#endif
             sk->getRankDescription(now, rank);
             sk->getRankDescription(then, rank + 1);
         }

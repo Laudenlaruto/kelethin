@@ -2,6 +2,7 @@
 #include "skillobjects.h"
 #include "vec.h"
 #include "attribute.h"
+#include "balance.h"
 
 extern int frameNm;
 extern ParticleDef poisonrainParticle1;
@@ -73,7 +74,7 @@ void PoisonRain::msg_run()
                 for (int i = 0; found[i]; i++) {
                     GameObject *o = found[i];
                     if (owner->isEnemy(o)) {
-                        int value = skill->evaluateRampAtRank(0, rank, &source);
+                        int value = spellDamage(skill->evaluateRampAtRank(0, rank, &source), owner);
                         item::description weapon;
                         int most = value + (int)((float)value * random01(this) * 0.2f);
                         setAttribute(&weapon, 23, value, most, 0);

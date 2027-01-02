@@ -2,6 +2,7 @@
 #include "skillobjects.h"
 #include "skill.h"
 #include "vec.h"
+#include "balance.h"
 
 #include "shockoffrost.h"
 // Starts a shock of frost at `at`, facing `heading`.
@@ -13,9 +14,9 @@ Spell *SkillShockOfFrost::cast(int rank, Creature *c, Point3 at, short heading)
 
 void SkillShockOfFrost::getRankDescription(unsigned short *buf, int level)
 {
-    int x = evaluateRampAtRank(0, level);
+    int x = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int y = evaluateRampAtRank(1, level);
-    int z = evaluateRampAtRank(2, level);
+    int z = spellDamage(evaluateRampAtRank(2, level), spellReader);
     float t;
     if (y != 0) {
         unsigned short *s = textGetString("shockoffrost_rankdesc2");

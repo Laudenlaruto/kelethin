@@ -4,6 +4,7 @@
 #include "creature.h"
 #include "list.h"
 #include "vec.h"
+#include "balance.h"
 
 extern int frameNm;
 
@@ -13,7 +14,7 @@ void SpellBlindingLight::run(Point3 p, short heading)
 {
     if (frameNm < endFrame) {
         if (caster->hitPoints > 0.0f && frameNm % 30 == 0) {
-            int dmg = skill->evaluateRampAtRank(1, rank);
+            int dmg = spellDamage(skill->evaluateRampAtRank(1, rank), attacker);
             item::description d;
             float lo = dmg;
             float r = (int)eRand() * 0.0000152587890625f;

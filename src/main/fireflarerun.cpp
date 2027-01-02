@@ -5,6 +5,7 @@
 #include "vec.h"
 #include "attribute.h"
 #include "insphere.h"
+#include "balance.h"
 
 extern int frameNm;
 extern ParticleDef fireflaresParticle1;
@@ -74,7 +75,7 @@ void FireFlare::msg_run()
             for (int i = 0; found[i]; i++) {
                 GameObject *o = found[i];
                 if (caster->isEnemy(o)) {
-                    int value = skill->evaluateRampAtRank(0, rank);
+                    int value = spellDamage(skill->evaluateRampAtRank(0, rank), caster);
                     item::description weapon;
                     setAttribute(&weapon, 21, value, value + (int)((float)value * random01(this) * 0.2f), 0);
                     gameAttackResolver(o, caster, 0.0f, 0.0f, 100000, 0, 0, 0x40, &weapon, false);
@@ -94,7 +95,7 @@ void FireFlare::msg_run()
                 for (int i = 0; found[i]; i++) {
                     GameObject *o = found[i];
                     if (caster->isEnemy(o)) {
-                        int value = skill->evaluateRampAtRank(1, rank);
+                        int value = spellDamage(skill->evaluateRampAtRank(1, rank), caster);
                         item::description weapon;
                         float damage = value;
                         int most = (int)(damage + damage * random01(this) * 0.2f);

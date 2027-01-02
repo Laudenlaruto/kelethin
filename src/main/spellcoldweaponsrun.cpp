@@ -5,6 +5,7 @@
 #include "net.h"
 #include "player.h"
 #include "vec.h"
+#include "balance.h"
 
 extern int frameNm;
 extern ParticleDef coldweaponsParticle1;
@@ -84,7 +85,7 @@ void SpellColdWeapons::run(Point3 p, short heading)
                     PlayerGold *pg = &player[o->slot];
                     item::description *second = pg->weaponSets[2];
                     item::description *first = pg->weaponSets[pg->weaponSet];
-                    int power = skill->evaluateRampAtRank(3, rank);
+                    int power = spellDamage(skill->evaluateRampAtRank(3, rank), caster);
                     addBonus(this, first, power);
                     addBonus(this, second, power);
                 }

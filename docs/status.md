@@ -19,6 +19,7 @@ A test program completed all 63 story levels in one session. No person has compl
 - You can change your character from the start screen: level, skills, equipment, magic powers, potions and gems. See [Character editor](character-editor.md).
 - You can go to each place of the story from a menu. See [Warp](warp.md).
 - You can check or uncheck the events of the story. See [Story](story.md).
+- You can select an improved balance, with stronger attributes, spells and a stronger skeleton. See [Balance](balance.md).
 - You can replace game textures with your own PNG files.
 - A display can show the frame rate, late images, and if the processor or the graphics card causes a delay. Push F3.
 - You can turn off each image improvement to get the original appearance.

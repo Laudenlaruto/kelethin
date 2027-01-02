@@ -36,6 +36,12 @@ To find program stops, let a test player push random buttons in all levels. This
 port/app/everything.sh IMAGE 1500 7 2
 ```
 
+After a change to the setting [Balance](balance.md) or to a spell, test health, mana and all spells. With `duels` at the end, the test also shows fights of the skeleton:
+
+```bash
+port/balancetest/run.sh IMAGE
+```
+
 ## Other tests
 
 Run `leveltest` first. It writes `build/port/program.elf`, which other tests use.

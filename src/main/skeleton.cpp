@@ -1,6 +1,7 @@
 // Unit main/Skeleton.
 #include "../ptrint.h"
 #include "monsters.h"
+#include "balance.h"
 extern GameObject::resourceMap skeletonResMap[];    // the weapon, shield and helmet models of the skeletons (up here: Skeleton::setState's
                                                     // code depends on how much text comes before this name)
 #include "fx.h"
@@ -144,6 +145,10 @@ int Skelight::msg_load(char *buf)
     worldDifficulty = (float)f450;
     setParameters(1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0);
     worldDifficulty = saved;
+#ifdef FAYDARK_PC
+    if (host_balance && f450 > 32)              // a stronger one does not pay more when it dies: 32 is the original's strongest
+        statD = powf(32.0f, 1.322f) * 8.0f;
+#endif
     return buf - start;
 }
 
@@ -177,6 +182,10 @@ Skelight::Skelight(Point3 at, short h, char **tags, char flag, int difficulty) :
     worldDifficulty = (float)difficulty;
     setParameters(1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1);
     worldDifficulty = saved;
+#ifdef FAYDARK_PC
+    if (host_balance && f450 > 32)              // a stronger one does not pay more when it dies: 32 is the original's strongest
+        statD = powf(32.0f, 1.322f) * 8.0f;
+#endif
     chunkSet = 0;
     activeChunks = modelGetActiveChunks((_modelHeader *)resources[1].anim, 0);
     animInitState(&animation);
@@ -477,6 +486,10 @@ void Skelight::setState(int newState)
 // Hurt by anything but another skeleton.
 void Skeleton::msg_hurt(float damage, GameObject *from, int kind)
 {
+#ifdef FAYDARK_PC
+    if (!from && host_balance)                  // some spells (Shock of Frost, Shock) do not say who cast them: in the original they do nothing to a skeleton
+        return Creature::msg_hurt(damage, from, kind);
+#endif
     if (from && typeid(*from) != typeid(Skeleton))
         Creature::msg_hurt(damage, from, kind);
 }

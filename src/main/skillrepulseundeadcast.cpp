@@ -3,6 +3,7 @@
 #include "gameobject.h"
 #include "creature.h"
 #include "vec.h"
+#include "balance.h"
 
 void *blockAlloc(int size);
 float icos(int a);
@@ -23,7 +24,7 @@ Spell *SkillRepulseUndead::cast(int rank, Creature *c, Point3 at, short heading)
         new (blockAlloc(sizeof(LostSoul))) LostSoul(start, vel, angle, 0, 1, 0);
     }
     new (blockAlloc(sizeof(LightEffect))) LightEffect(at + Point3(0.0f, 0.0f, 36.0f), 100.0f, 100.0f, 255.0f, -96.0f, 0, 0, 0, 0, 120.0f, 360.0f, 0.0f, 1.0f);
-    int damage = evaluateRampAtRank(0, rank);
+    int damage = spellDamage(evaluateRampAtRank(0, rank), c);
     int range = evaluateRampAtRank(1, rank);
     gameRadialDamage(c, at, damage, (float)(range * 12), (float)(range * 24), 0x0A100900, 0x40, 0);
     soundPlaySequence((AnimationHeader *)lumpFindResource("fx.lmp", "spel_he_repulse.anm"), at, 1.0f);

@@ -5,6 +5,7 @@
 #include "list.h"
 #include "item.h"
 #include "vec.h"
+#include "balance.h"
 
 struct ParticleDef;
 void P_AddParticle(ParticleDef *def, Point3 *at, Point3 *vel, float f);
@@ -73,7 +74,7 @@ void SpellConeOfFrost::run(Point3 p, short heading)
         vel.x = icos(a) * 74.0f * 2.0f * scale;
         vel.y = isin(a) * 74.0f * 2.0f * scale;
         vel.z = 0.0f;
-        float damage = skill->evaluateRampAtRank(0, rank) * 0.13333333f;
+        float damage = spellDamage(skill->evaluateRampAtRank(0, rank), caster) * 0.13333333f;
         new (blockAlloc(sizeof(DummyDamager))) DummyDamager(p, vel, 0x2D, 10, 0x12, damage, 0x80C040, caster, 1);
     }
     lightSetRadius(&light, (int)(isin(frameNm * 1000) * 6.0f) + 108);

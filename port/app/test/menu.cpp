@@ -79,13 +79,14 @@ void menus()
     press(&MenuInput::up), CHECK(chosen("Screen"));
     click("\u203A", 1), CHECK(chosenSettings.lines == 1), CHECK(find("Double the window (2160p)")), click("\u2039", 1), CHECK(chosenSettings.lines == lines), CHECK(chosen("Resolution"));      // its arrows
     about.rate = 120, menuPicture(W, H, about, fresh), CHECK(fresh), CHECK(find("Same as the display (120)")), about.rate = 0;
-    menuPicture(W, H, about, fresh), click("Game"), CHECK(chosen("Camera")), press(&MenuInput::right), CHECK(chosenSettings.camera == 115);        // the second page, by its name
+    menuPicture(W, H, about, fresh), click("Game"), CHECK(chosen("Camera")), press(&MenuInput::right), CHECK(chosenSettings.camera == 115);
+    CHECK(chosenSettings.balance == 0), press(&MenuInput::down), CHECK(chosen("Balance")), press(&MenuInput::right), CHECK(chosenSettings.balance == 1), press(&MenuInput::up);        // the second page, by its name
     press(&MenuInput::next), CHECK(chosen("Volume")), press(&MenuInput::next), CHECK(chosen("Screen")), press(&MenuInput::previous), CHECK(chosen("Volume"));
     Settings now = chosenSettings;
     settingsSave(), chosenSettings = Settings(), settingsLoad("build/port/test_settings.txt");
-    CHECK(chosenSettings.camera == now.camera && chosenSettings.lines == now.lines);
+    CHECK(chosenSettings.camera == now.camera && chosenSettings.lines == now.lines && chosenSettings.balance == 1);
     press(&MenuInput::up), press(&MenuInput::up), press(&MenuInput::choose);    // everything as on the PS2
-    CHECK(chosenSettings.camera == 100 && chosenSettings.lines == 448 && !chosenSettings.wide && chosenSettings.rate == 60 && !chosenSettings.smooth && chosenSettings.start == 1);
+    CHECK(chosenSettings.camera == 100 && chosenSettings.lines == 448 && !chosenSettings.wide && !chosenSettings.balance && chosenSettings.rate == 60 && !chosenSettings.smooth && chosenSettings.start == 1);
     CHECK(press(&MenuInput::back) == MenuWish::NOTHING), CHECK(menuIsOpen()), CHECK(chosen("Settings"));
     menuOpen(false), menuPicture(W, H, about, fresh), CHECK(chosen("Volume")), CHECK(click("Back to the game") == MenuWish::CLOSED), CHECK(!menuIsOpen()), CHECK(!menuLight(x, y));
     menuOpen(false), menuPicture(W, H, about, fresh), CHECK(press(&MenuInput::back) == MenuWish::CLOSED), CHECK(!menuIsOpen());

@@ -537,6 +537,19 @@ void characterSave()
     engineAddTask(step, 0x32, (char *)"characterEditor", 1);
 }
 
+static void balance()
+{
+    engineRemoveTask(balance);
+    playerRecomputeAbilityModifiers();
+}
+bool characterBalance()
+{
+    if (!gameIsFree())
+        return false;
+    engineAddTask(balance, 0x32, (char *)"balance", 1);
+    return true;
+}
+
 void characterChange(int page, int row, int by)
 {
     if (waiting < 16)

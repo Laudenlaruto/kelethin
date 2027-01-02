@@ -7,6 +7,7 @@
 #include "list.h"
 #include "particle.h"
 #include "vec.h"
+#include "balance.h"
 
 void objectAddToDeleteList(GameObject *o);
 extern ParticleDef darkParticle;
@@ -60,6 +61,8 @@ void DarknessProjectile::msg_run()
                     if (((Creature *)caster.first->object)->isEnemy(found[i])) {
                         int least, most;
                         skill->getRampDamage(1, r, 0.2f, 0, &least, &most);
+                        least = spellDamage(least, caster.first->object);
+                        most = spellDamage(most, caster.first->object);
                         gameAttackResolver(found[i], (GameObject *)caster.first->object, least, most, 100000, 0, 0, 0x40, 0, false);
                     }
                 }

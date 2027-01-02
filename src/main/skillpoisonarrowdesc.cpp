@@ -1,12 +1,13 @@
 // Unit main/SkillPoisonArrow: the text about the skill, and the particles of the unit.
 #include "skill.h"
 #include "particle.h"
+#include "balance.h"
 
 
 // The text about the skill at a rank.
 void SkillPoisonArrow::getRankDescription(unsigned short *buf, int level)
 {
-    int x = evaluateRampAtRank(0, level);
+    int x = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int y = evaluateRampAtRank(2, level);
     int z = evaluateRampAtRank(3, level);
     if (y == 1)

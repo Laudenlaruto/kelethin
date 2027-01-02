@@ -1,5 +1,6 @@
 // SkillPoisonRain::getRankDescription (unit main/SkillPoisonRain), on its own.
 #include "skill.h"
+#include "balance.h"
 
 
 static inline float scaled(int v)
@@ -12,7 +13,7 @@ static inline float scaled(int v)
 // Two texts, the second for a rank whose third value is not 1.
 void SkillPoisonRain::getRankDescription(unsigned short *buf, int level)
 {
-    int a = evaluateRampAtRank(0, level);
+    int a = spellDamage(evaluateRampAtRank(0, level), spellReader);
     int b = evaluateRampAtRank(1, level);
     int c = evaluateRampAtRank(2, level);
     if (c == 1)

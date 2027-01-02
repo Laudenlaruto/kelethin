@@ -5,6 +5,7 @@
 #include "vec.h"
 #include "attribute.h"
 #include "insphere.h"
+#include "balance.h"
 
 
 void objectAddToRunList(GameObject *o);
@@ -61,7 +62,7 @@ void DiseaseBolt::msg_collision(GameObject *other)
     } else if ((other->flags & 0x20) && (((Creature *)other)->flags64 & 0x200)) {
         return;
     }
-    int damage = skill->evaluateRampAtRank(0, rank, &owner);
+    int damage = spellDamage(skill->evaluateRampAtRank(0, rank, &owner), source.first ? source.first->object : 0);
     item::description d;
     setAttribute(&d, 0x26, damage, damage, 0);
     float least = damage;

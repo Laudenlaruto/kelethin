@@ -2,6 +2,7 @@
 #include "gameobject.h"
 #include "skill.h"
 #include "vec.h"
+#include "balance.h"
 
 float icos(int a);
 float isin(int a);
@@ -13,7 +14,9 @@ Spell *SkillShockOfFire::cast(int rank, Creature *c, Point3 at, short heading)
     int lo, hi;
     int r = tweekRank(rank, 20);
     getRampDamage(0, r, 0.2f, 0, &lo, &hi);
-    int a = evaluateRampAtRank(1, r);
+    lo = spellDamage(lo, c);
+    hi = spellDamage(hi, c);
+    int a = spellDamage(evaluateRampAtRank(1, r), c);
     int b = evaluateRampAtRank(2, r);
     int z = b * 12;
     float s = evaluateRampAtRank(3, r);

@@ -5,6 +5,7 @@
 #include "creature.h"
 #include "net.h"
 #include "player.h"
+#include "balance.h"
 
 extern ParticleDef poisonPoof;
 
@@ -18,7 +19,7 @@ void PoisonArrowProjectile::msg_collision(GameObject *other)
 {
     if (!owner.first)
         return;
-    int base = skill->evaluateRampAtRank(0, level, &owner);
+    int base = spellDamage(skill->evaluateRampAtRank(0, level, &owner), owner.first->object);
     int most = base + (int)(base * 0.2f * random01(this));
     int attack = 0x10040;
     if (((Creature *)owner.first->object)->flags & 0x40) {

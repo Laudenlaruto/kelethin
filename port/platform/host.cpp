@@ -8,6 +8,7 @@
 Host host;
 bool (*host_view)(float *eye, float *toward) = nullptr;
 float host_wide = 1, host_camera = 1;
+int host_balance = 0;
 const char *host_level = nullptr;
 void (*host_title)() = nullptr;
 bool (*host_slot)(char *to, int size) = nullptr;
