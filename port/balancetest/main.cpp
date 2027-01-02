@@ -62,6 +62,12 @@ int main(int argc, char **argv)
             }
         for (int b = 0; b < 2; b++)
             printf("class %d %s, back in ten seconds: health %.0f, with the skill %.0f; mana %.0f, with Regeneration %.0f, with Concentration %.0f\n", c, b ? "improved" : "original", double(back[b][0]), double(back[b][3]), double(back[b][1]), double(back[b][2]), double(back[b][4]));
+        {
+            const float times = back[1][2] / back[1][1], other = back[1][4] / back[1][1], before = back[0][2] / back[0][1];
+            const bool right = std::fabs(times - 4.2f) < 0.15f && std::fabs(before - 2.05f) < 0.1f && (c == 0 || c == 3 || times >= other);      // those two have no Concentration
+            if (c)                                      // (the barbarian's mana does not come back)
+                printf("class %d, Regeneration: %.2f times the mana -> %.2f times%s\n", c, double(before), double(times), right ? "  all right" : "  WRONG"), good &= right;
+        }
         balanceHero(50, 90);
         const float few = balanceRegeneration(0, 0, 0, false);
         balanceHero(50, 140);

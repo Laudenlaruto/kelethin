@@ -71,7 +71,7 @@ void SkillBlessed::getRankDescription(unsigned short *buf, int level)
 
 void SkillRegeneration::getRankDescription(unsigned short *buf, int level)
 {
-    int v = evaluateRampAtRank(0, level);
+    int v = getRegenAmount(level);
     usprintf(buf, textGetString("regeneration_rankdesc"), (float)v, 0, 0, 0, 0, 0, 0, 0);
 }
 
@@ -308,7 +308,7 @@ int SkillLifeTap::getAmount(int level)
     return evaluateRampAtRank(1, rank);
 }
 
-int SkillRegeneration::getRegenAmount(int level) { return evaluateRampAtRank(0, level); }
+int SkillRegeneration::getRegenAmount(int level) { return regeneration(evaluateRampAtRank(0, level), level); }
 
 float SkillSummonSkeleton::getEnergyCost(int level) { return (level - 1) * 5.0f + 81.0f; }
 float SkillHammerOfWrath::getEnergyCost(int level) { return (level - 1) * 4.0f + 48.0f; }

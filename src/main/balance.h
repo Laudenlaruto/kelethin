@@ -9,6 +9,7 @@ float strengthPower(const void *caster);        // and of what needs strength
 int riposteChance(int chance, int rank, const void *who);
 int lifeTapAmount(int amount, int rank, float most);      // most: the player's maximum of it
 int arrowGas(int poison, int damage, const void *caster);
+int regeneration(int percent, int rank);
 float spellReaderHealth();
 int skeletonPower(const void *caster, int power, int rank);
 float attributeReward(int charClass, int which, int value);
@@ -23,4 +24,5 @@ inline int strengthDamage(int damage, const void *) { return damage; }
 inline int riposteChance(int chance, int, const void *) { return chance; }
 inline int lifeTapAmount(int amount, int, float) { return amount; }
 inline int arrowGas(int poison, int, const void *) { return poison; }
+inline int regeneration(int percent, int) { return percent; }
 #endif

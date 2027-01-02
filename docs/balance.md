@@ -51,6 +51,8 @@ Two skills also change in a different way:
 
 Intelligence and Stamina also make mana and health come back a little faster, and Dexterity helps bows to hit. In the original game, this bonus disappears when you have more than approximately 130 points (157 for Dexterity). With **Improved**, you keep it.
 
+The skill **Regeneration** of the Ranger is as strong as the skill Concentration of the Wizard: 35 % faster at rank 1 and 320 % faster at rank 20. In the original game, it is 10 % and 105 %.
+
 ## The skeleton of the Shadow Knight
 
 In the original game, the strength of the skeleton stops at 32. The last levels have monsters with a strength of more than 60. With **Improved**, the strength increases with the rank of the skill, your level and your Intelligence. The skeleton is never weaker than the original one.

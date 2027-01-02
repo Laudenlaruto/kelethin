@@ -54,6 +54,9 @@ int lifeTapAmount(int amount, int rank, float most)
 }
 float spellReaderHealth() { const PlayerGold *g = improved(spellReader); return g ? g->hpv.maxHp : 0.0f; }
 
+// The ranger's Regeneration gives as much as the wizard's Concentration (the feat 0x200 in Player::playerRegenerateEnergy)
+int regeneration(int percent, int rank) { return host_balance && rank > 0 ? rank * 15 + 20 : percent; }
+
 // The gas hurts twice a second for a tenth of this: here a tenth of what the arrow does, in the original always the least there is
 int arrowGas(int poison, int damage, const void *caster) { return improved(caster) ? spellDamage(damage, caster) : poison; }
 
